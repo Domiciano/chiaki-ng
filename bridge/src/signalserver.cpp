@@ -66,6 +66,7 @@ SignalServer::SignalServer(Config cfg, ChiakiLog *log)
 	: config(std::move(cfg)), log(log),
 	  hosts((std::filesystem::path(config.data_dir) / "hosts.json").string()),
 	  settings((std::filesystem::path(config.data_dir) / "settings.json").string()),
+	  usage((std::filesystem::path(config.data_dir) / "usage.json").string()),
 	  tailscale(config.tailscale_bin),
 	  discovery(log, [this](const std::vector<DiscoveredHost> &) { Post([this]() { PushHosts(); }); }),
 	  regist(log)
@@ -80,6 +81,8 @@ bool SignalServer::Start()
 		CHIAKI_LOGW(log, "hosts.json is corrupt; starting empty");
 	if(!settings.Load())
 		CHIAKI_LOGW(log, "settings.json is invalid; using defaults");
+	if(!usage.Load())
+		CHIAKI_LOGW(log, "usage.json is invalid; data usage starts from zero");
 
 	worker = std::thread(&SignalServer::WorkerLoop, this);
 
@@ -310,6 +313,7 @@ void SignalServer::OnMessage(const Ws &ws, const std::string &text)
 		if(!hosts.Remove(id))
 			return Error(ws, req, "not_found", "Consola no encontrada.");
 		settings.ClearHost(id);
+		usage.Remove(id);
 		Reply(ws, req, {{"type", "hosts.forgotten"}, {"hostId", id}});
 		PushHosts();
 	}
@@ -383,6 +387,28 @@ void SignalServer::OnMessage(const Ws &ws, const std::string &text)
 		}
 		Reply(ws, req, reply);
 	}
+	else if(type == "usage.get" || type == "usage.reset" || type == "usage.tag")
+	{
+		const std::string host_id = req.value("hostId", std::string());
+		if(!hosts.Find(host_id))
+			return Error(ws, req, "not_found", "Consola no encontrada.");
+		if(type == "usage.reset")
+			usage.Reset(host_id);
+		else if(type == "usage.tag")
+		{
+			// The player's answer to "¿Wi-Fi o datos móviles?" at the end of a session.
+			const std::string network = req.value("network", std::string());
+			if(!IsNetwork(network))
+				return Error(ws, req, "bad_request", "network debe ser wifi o mobile.");
+			const auto &sid = req.contains("sessionId") ? req["sessionId"] : json();
+			if(!sid.is_number_integer() || !usage.Tag(host_id, sid.get<int64_t>(), network))
+				return Error(ws, req, "not_found", "Sesión no encontrada en el historial.");
+		}
+		json reply = UsageToJson(usage.Get(host_id), UsageStore::LocalMonth(std::chrono::system_clock::now()));
+		reply["type"] = "usage";
+		reply["hostId"] = host_id;
+		Reply(ws, req, reply);
+	}
 	else if(type == "session.start")
 	{
 		StartSession(ws, req);
@@ -444,6 +470,8 @@ void SignalServer::StartSession(const Ws &ws, const json &req)
 
 	session = std::make_unique<StreamSession>(log, po, &tailscale, ev);
 	session_owner = ws;
+	session_host_id = h->id;
+	session_started_at = std::chrono::system_clock::now();
 	std::string error;
 	if(!session->Start(*h, address, settings.Get(req.value("hostId", std::string())), &error))
 	{
@@ -469,13 +497,25 @@ void SignalServer::EndSession(uint64_t generation, const std::string &reason, co
 	if(!session || generation != session_generation)
 		return;
 	Ws owner = session_owner;
+	const uint64_t used = session->Usage().Total();
 	session.reset(); // joins the chiaki session threads
+	// History entry for the data-usage page; the browser then asks "Wi-Fi o datos" (usage.tag).
+	json ended = {{"type", "session.ended"}, {"reason", reason}, {"reasonText", text}};
+	if(used > 0 && !session_host_id.empty())
+	{
+		const auto now = std::chrono::system_clock::now();
+		const int64_t sid = usage.Record(session_host_id, used, session_started_at, now);
+		const auto secs = std::chrono::duration_cast<std::chrono::seconds>(now - session_started_at).count();
+		ended["usage"] = {{"hostId", session_host_id}, {"sessionId", sid}, {"bytes", used}, {"seconds", secs}};
+		CHIAKI_LOGI(log, "Session data usage: %.1f MB in %lld s", static_cast<double>(used) / 1e6, static_cast<long long>(secs));
+	}
+	session_host_id.clear();
 	session_owner.reset();
 	session_generation++;
 	if(notify && owner)
 	{
 		Send(owner, {{"type", "session.state"}, {"state", "ended"}});
-		Send(owner, {{"type", "session.ended"}, {"reason", reason}, {"reasonText", text}});
+		Send(owner, ended);
 	}
 	CHIAKI_LOGI(log, "Session ended (%s)", reason.c_str());
 }

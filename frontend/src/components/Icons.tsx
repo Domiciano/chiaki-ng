@@ -7,6 +7,7 @@ const paths = {
   fullscreen: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
   disconnect: 'M10 4H5v16h5M15 8l4 4-4 4M19 12H9',
   sleep: 'M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z',
+  keyboard: 'M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10',
   gamepad:
     'M7 8h10a4 4 0 0 1 4 4v1.5a2.8 2.8 0 0 1-5.1 1.6L14.6 13.5H9.4l-1.3 1.6A2.8 2.8 0 0 1 3 13.5V12a4 4 0 0 1 4-4zM7.5 10.5v3M6 12h3M15.5 11h.01M17.5 13h.01',
 } as const;

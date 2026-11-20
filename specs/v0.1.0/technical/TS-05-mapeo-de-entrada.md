@@ -43,11 +43,25 @@ El control se empareja por Bluetooth **con el equipo donde corre el navegador**,
 
 **Gatillos:** `buttons[6|7].value` en `[0, 1]` pasa a `uint8` (0..255).
 
-**Respaldo con teclado** (`keyboardFallback`, solo si no hay gamepad):
-- Flechas: D-pad.
-- `Enter`: Cruz. `Backspace`: Círculo.
-- `Esc`: PS. `Tab`: Options.
-- Es configurable en una versión futura.
+**Modo de entrada:** un interruptor "Mando / Teclado" en la barra del stream elige una sola fuente: en modo mando solo cuenta el gamepad y el teclado no se captura (ni `preventDefault`); en modo teclado solo cuenta el teclado. Se guarda en `localStorage` (`inputMode`, por defecto `gamepad`). En modo mando sin gamepad detectado, el botón lleva un punto de aviso.
+
+**Teclado** (`keyboardFallback`, en modo teclado). Las teclas se reconocen por su posición física (`KeyboardEvent.code`), sin importar la distribución del teclado:
+
+| DualSense | Tecla |
+|---|---|
+| L1 / L2 / R1 / R2 | `Z` / `A` / `V` / `F` (L2 y R2 a 255 mientras se pulsan) |
+| Cruz / Triángulo / Círculo / Cuadrado | `C` / `D` / `S` / `X` |
+| L3 / R3 | `Q` / `R` |
+| Create / Options | `W` / `E` |
+| Clic en el panel táctil | `Espacio` |
+| PS | `Esc` (en pantalla completa de un elemento, el navegador usa `Esc` para salir y no llega a la página) |
+| Stick izquierdo | Flechas |
+| Stick derecho | `I` arriba, `J` izquierda, `L` derecha, `K` abajo |
+| Cruceta | `1` arriba, `2` abajo, `3` izquierda, `4` derecha (también en el teclado numérico) |
+
+- Los sticks van al máximo en la dirección pulsada, y en diagonal se normalizan al círculo unidad. Dos teclas opuestas se anulan.
+- No se envía nada mientras el foco está en un campo de texto (PIN, teclado en pantalla) ni con `Ctrl`, `Alt` o `Cmd` pulsados, para no robar atajos del navegador.
+- El botón PS también está en la barra de herramientas del stream.
 
 **Rumble:** al recibir `rumble {left, right}` por `control`, se llama a:
 

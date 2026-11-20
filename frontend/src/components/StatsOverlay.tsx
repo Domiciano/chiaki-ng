@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 import type { ClientStats } from '../rtc/StreamPeer';
 import type { BridgeStats } from '../types/protocol';
+import { formatBytes } from '../format';
 
 export function describePath(tsPath: string | undefined): { label: string; relay: boolean } {
   if (!tsPath || tsPath === 'unknown') return { label: 'desconocida', relay: false };
@@ -26,6 +27,7 @@ export default function StatsOverlay({ bridge, client }: { bridge: BridgeStats |
         RTT {f(client?.rttMs, 1)} ms · jitter buffer {f(client?.jitterBufferMs, 1)} ms · decodif. {f(client?.decodeMs, 1)} ms
       </div>
       <div>Latencia estimada {f(client?.latencyMs, 0)} ms</div>
+      {bridge?.sessionBytes !== undefined && <div>Datos de esta sesión: {formatBytes(bridge.sessionBytes)}</div>}
       <div className={path.relay ? 'warn' : ''}>Ruta: {path.label}</div>
       {path.relay && <div className="warn">Conexión por relé: más latencia. Revisa la ruta directa de Tailscale.</div>}
     </div>

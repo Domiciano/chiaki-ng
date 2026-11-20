@@ -44,6 +44,8 @@ Jugador.
 
 - **R1:** los ajustes de stream se guardan en el puente (`settings.json`). La zona muerta y la preferencia del overlay son del navegador y van en `localStorage`.
 - **R2:** cambiar un ajuste durante una sesión no la afecta: aplica en la siguiente. El PS5 fija la resolución, los FPS y el bitrate al iniciar la sesión ([TS-03](../technical/TS-03-webrtc-y-senalizacion.md)).
+- **R4:** el puente registra cada sesión por consola (fecha, duración y datos estimados: payload de video, audio y mando más las cabeceras de red de cada paquete, en MB decimales). Al terminar la sesión (Desconectar, Suspender o corte), la app pregunta "¿Esta sesión fue con Wi-Fi o con datos móviles?" con solo esas dos opciones. La página de la consola muestra el consumo del mes y el total separados por red, el historial (con la red editable y las sesiones sin responder marcadas "sin indicar") y "Borrar historial" con confirmación.
+- **R5:** "Olvidar consola" está en la página de la consola, no en la tarjeta, y pide confirmación. Borra el registro, los ajustes propios y el consumo.
 - **R3:** los ajustes de stream (resolución, FPS, bitrate) pueden ser **por consola**. Una consola sin ajustes propios usa los valores por defecto. Volver a "Usar los ajustes por defecto" borra los propios, y olvidar la consola también. La zona muerta y el overlay siguen siendo del navegador, comunes a todas las consolas.
 
 ## Criterios de aceptación
@@ -53,6 +55,8 @@ Jugador.
 - **CA-06.3** Dado un bitrate manual fuera de rango, entonces el formulario lo rechaza.
 - **CA-06.4** Dada una zona muerta de 0,20, entonces los movimientos del stick menores que ese radio no mueven nada en el PS5.
 - **CA-06.5** Dados unos valores por defecto de 720p y una consola con ajustes propios de 1080p, cuando se conecta a esa consola, entonces el overlay muestra 1920×1080; y una consola sin ajustes propios sigue en 1280×720.
+- **CA-06.7** Dada una sesión de 20 min que termina con "Desconectar", cuando el jugador responde "Datos móviles", entonces la sesión aparece en el historial con sus MB y su duración y suma en "Datos móviles" del mes.
+- **CA-06.8** Dada una consola registrada, cuando el jugador pulsa "Olvidar consola…" y confirma, entonces la consola deja de estar registrada y su historial y sus ajustes propios desaparecen.
 - **CA-06.6** Dada una consola con ajustes propios, cuando el jugador elige "Usar los ajustes por defecto" o la olvida, entonces sus ajustes propios desaparecen de `settings.json`.
 
 ## Fuera de alcance

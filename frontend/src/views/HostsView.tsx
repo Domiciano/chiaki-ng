@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
-// Consolas (FS-02): live list, wake, connect, register, forget, per-console settings.
+// Consolas (FS-02): live list, wake, connect, register, per-console settings (and forget, there).
 
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -99,7 +99,6 @@ export default function HostsView() {
               onSettings={() => navigate(`/hosts/${h.id}/settings`)}
               onWake={() => void wake(h)}
               onRegister={() => navigate(`/register?address=${encodeURIComponent(h.address)}`)}
-              onForget={() => void run(h, 'Olvidando…', () => signal.request({ type: 'hosts.forget', hostId: h.id }))}
               onRemove={() => void run(h, 'Quitando…', () => signal.request({ type: 'hosts.remove', address: h.address }))}
             />
           ))}

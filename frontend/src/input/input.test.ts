@@ -4,7 +4,7 @@ import fixtures from '../../../shared/fixtures/input-v1.json';
 import { Button, decodeInputV1, encodeInputV1, INPUT_V1_SIZE, type ControllerState } from './inputCodec';
 import { applyRadialDeadzone, axisToInt16, mapGamepad, STANDARD_BUTTONS, triggerToUint8, type GamepadLike } from './mapping';
 import { ComboDetector, COMBO_HOLD_MS } from './combos';
-import { KEY_MAP } from './keyboardFallback';
+import { KEY_MAP, keyboardState, STICK_KEYS, TRIGGER_KEYS } from './keyboardFallback';
 import { pickGamepad } from './GamepadPoller';
 
 const toHex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
@@ -107,12 +107,35 @@ describe('combos (TS-05)', () => {
 });
 
 describe('keyboard fallback and pad selection', () => {
-  it('maps the documented keys', () => {
-    expect(KEY_MAP.ArrowUp).toBe(Button.DPAD_UP);
-    expect(KEY_MAP.Enter).toBe(Button.CROSS);
-    expect(KEY_MAP.Backspace).toBe(Button.MOON);
+  it('maps the documented keys (TS-05)', () => {
+    expect(KEY_MAP.KeyZ).toBe(Button.L1);
+    expect(KEY_MAP.KeyV).toBe(Button.R1);
+    expect(KEY_MAP.KeyC).toBe(Button.CROSS);
+    expect(KEY_MAP.KeyD).toBe(Button.PYRAMID);
+    expect(KEY_MAP.KeyS).toBe(Button.MOON);
+    expect(KEY_MAP.KeyX).toBe(Button.BOX);
+    expect(KEY_MAP.KeyQ).toBe(Button.L3);
+    expect(KEY_MAP.KeyR).toBe(Button.R3);
+    expect(KEY_MAP.KeyW).toBe(Button.SHARE);
+    expect(KEY_MAP.KeyE).toBe(Button.OPTIONS);
+    expect(KEY_MAP.Space).toBe(Button.TOUCHPAD);
     expect(KEY_MAP.Escape).toBe(Button.PS);
-    expect(KEY_MAP.Tab).toBe(Button.OPTIONS);
+    expect([KEY_MAP.Digit1, KEY_MAP.Digit2, KEY_MAP.Digit3, KEY_MAP.Digit4]).toEqual([Button.DPAD_UP, Button.DPAD_DOWN, Button.DPAD_LEFT, Button.DPAD_RIGHT]);
+    expect(TRIGGER_KEYS).toEqual({ KeyA: 'l2', KeyF: 'r2' });
+    expect(STICK_KEYS.ArrowLeft).toEqual({ stick: 'left', dir: 'left' });
+    expect(STICK_KEYS.KeyI).toEqual({ stick: 'right', dir: 'up' });
+  });
+
+  it('turns pressed keys into a controller state', () => {
+    const s = keyboardState(new Set(['KeyC', 'KeyA', 'ArrowRight', 'KeyI', 'KeyJ']));
+    expect(s.buttons).toBe(Button.CROSS);
+    expect(s.l2).toBe(255);
+    expect(s.r2).toBe(0);
+    expect([s.leftX, s.leftY]).toEqual([32767, 0]);
+    expect(s.rightY).toBeLessThan(0); // up is negative (SDL convention)
+    expect(s.rightX).toBeLessThan(0);
+    expect(Math.hypot(s.rightX, s.rightY)).toBeCloseTo(32767, -1); // diagonal on the unit circle
+    expect(keyboardState(new Set(['ArrowLeft', 'ArrowRight'])).leftX).toBe(0); // opposite keys cancel
   });
 
   it('prefers a standard-mapped gamepad', () => {

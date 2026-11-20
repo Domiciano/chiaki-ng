@@ -59,6 +59,10 @@ Formato común: `{ "type": "...", "id": "<opcional, correlación>", ...payload }
 | N→P | `settings.set` | `hostId?`, `settings` (parcial). Sin `hostId` cambia los valores por defecto; con `hostId`, los propios de la consola |
 | N→P | `settings.reset` | `hostId`: la consola vuelve a usar los valores por defecto |
 | P→N | `settings` | `settings: { resolution, fps, bitrateKbps }`; con `hostId`, además `hostId` y `custom: bool` (si tiene ajustes propios). `settings.json` guarda los valores por defecto en la raíz y los propios en `hosts: { <hostId>: {...} }` |
+| N→P | `usage.get` | `hostId`: consumo de datos de la consola ([FS-06](../functional/FS-06-ajustes.md) R4) |
+| N→P | `usage.tag` | `hostId`, `sessionId`, `network: "wifi"\|"mobile"`: la red con la que se jugó esa sesión |
+| N→P | `usage.reset` | `hostId`: borra el historial de la consola |
+| P→N | `usage` | `hostId`, `since`, `month` (`YYYY-MM` local), `total` y `thisMonth` (`{ bytes, wifi, mobile, unknown, sessions }`), `history` (las 100 sesiones más recientes: `{ id, startedAt, month, seconds, bytes, network\|null }`). Se guarda en `usage.json` (hasta 1.000 sesiones por consola) |
 | N→P | `session.start` | `hostId` |
 | P→N | `sdp.offer` | `sdp` |
 | N→P | `sdp.answer` | `sdp` |
@@ -67,7 +71,7 @@ Formato común: `{ "type": "...", "id": "<opcional, correlación>", ...payload }
 | P→N | `session.pin_request` | `incorrect: bool` |
 | N→P | `session.pin` | `pin` |
 | N→P | `session.stop` | `sleep: bool` (con `true` llama a `chiaki_session_goto_bed` antes de detener) |
-| P→N | `session.ended` | `reason`, `reasonText` |
+| P→N | `session.ended` | `reason`, `reasonText`, `usage?: { hostId, sessionId, bytes, seconds }` (si la sesión movió datos; el navegador pregunta "Wi-Fi o datos" y responde con `usage.tag`) |
 
 N = navegador, P = puente.
 

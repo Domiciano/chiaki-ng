@@ -7,6 +7,7 @@
 #include "hoststore.hpp"
 #include "inputcodec.hpp"
 #include "settingsstore.hpp"
+#include "usagestore.hpp"
 #include "signalserver.hpp"
 #include "tailscale.hpp"
 
@@ -206,6 +207,50 @@ static void TestSettingsPerHost()
 	std::filesystem::remove_all(dir);
 }
 
+static void TestUsage()
+{
+	auto dir = std::filesystem::temp_directory_path() / "chiaki-web-bridge-usage-test";
+	std::filesystem::remove_all(dir);
+	std::filesystem::create_directories(dir);
+	const std::string path = (dir / "usage.json").string();
+	using namespace std::chrono;
+	const auto t0 = system_clock::now();
+	const std::string month = UsageStore::LocalMonth(t0);
+	int64_t s1 = 0, s2 = 0;
+	{
+		UsageStore u(path);
+		CHECK(u.Load());
+		CHECK(u.Get("AA").sessions.empty());
+		s1 = u.Record("AA", 150000000, t0, t0 + seconds(1200));
+		s2 = u.Record("AA", 50000000, t0, t0 + seconds(60)); // same start: still a distinct id
+		CHECK(s1 != s2);
+		CHECK(u.Record("BB", 1000, t0, t0 + seconds(1)) != 0);
+		CHECK(u.Tag("AA", s1, "mobile"));
+		CHECK(!u.Tag("AA", s2, "lte"));      // only wifi | mobile
+		CHECK(!u.Tag("AA", 12345, "wifi"));  // unknown session
+	}
+	{
+		UsageStore u(path); // persisted
+		CHECK(u.Load());
+		HostUsage a = u.Get("AA");
+		CHECK(a.sessions.size() == 2 && a.sessions[0].network == "mobile" && a.sessions[1].network.empty());
+		CHECK(a.sessions[0].seconds == 1200 && a.sessions[0].month == month);
+		auto j = UsageToJson(a, month);
+		CHECK(j["total"]["bytes"] == 200000000 && j["total"]["mobile"] == 150000000 && j["total"]["unknown"] == 50000000);
+		CHECK(j["thisMonth"]["sessions"] == 2);
+		CHECK(UsageToJson(a, "1999-01")["thisMonth"]["bytes"] == 0);
+		CHECK(j["history"].size() == 2 && j["history"][0]["id"] == s2 && j["history"][0]["network"].is_null()); // newest first
+		CHECK(u.Tag("AA", s2, "wifi"));
+		CHECK(UsageToJson(u.Get("AA"), month)["total"]["wifi"] == 50000000);
+		CHECK(u.Reset("AA"));
+		CHECK(u.Get("AA").sessions.empty() && !u.Get("AA").since.empty());
+		CHECK(u.Remove("BB"));
+		CHECK(u.Get("BB").sessions.empty());
+	}
+	CHECK(kMediaPacketOverhead > 0 && kDataPacketOverhead > kMediaPacketOverhead);
+	std::filesystem::remove_all(dir);
+}
+
 static void TestH264()
 {
 	// AUD-less IDR access unit: SPS (High 4.2), PPS, IDR slice
@@ -280,6 +325,7 @@ int main()
 		{"host_store", TestHostStore},
 		{"settings", TestSettings},
 		{"settings_per_host", TestSettingsPerHost},
+		{"usage", TestUsage},
 		{"h264", TestH264},
 		{"tailscale_path", TestTailscalePath},
 		{"qt_bytearray", TestQtByteArray},

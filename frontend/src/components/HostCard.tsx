@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
-import { useState } from 'react';
 import type { Host } from '../types/protocol';
 
 const STATE_LABEL: Record<Host['state'], string> = { ready: 'Lista', standby: 'En reposo', unknown: 'Desconocido' };
@@ -11,12 +10,10 @@ export interface HostCardProps {
   onSettings: () => void;
   onWake: () => void;
   onRegister: () => void;
-  onForget: () => void;
   onRemove: () => void;
 }
 
-export default function HostCard({ host, busy, onConnect, onSettings, onWake, onRegister, onForget, onRemove }: HostCardProps) {
-  const [confirmForget, setConfirmForget] = useState(false);
+export default function HostCard({ host, busy, onConnect, onSettings, onWake, onRegister, onRemove }: HostCardProps) {
   return (
     <article className="card host">
       <div className="host-head">
@@ -45,16 +42,6 @@ export default function HostCard({ host, busy, onConnect, onSettings, onWake, on
             <button disabled={!!busy} onClick={onSettings}>
               Ajustes
             </button>
-            {confirmForget ? (
-              <>
-                <button className="danger" onClick={() => { setConfirmForget(false); onForget(); }}>
-                  Confirmar olvidar
-                </button>
-                <button onClick={() => setConfirmForget(false)}>Cancelar</button>
-              </>
-            ) : (
-              <button onClick={() => setConfirmForget(true)}>Olvidar</button>
-            )}
           </>
         ) : (
           <>

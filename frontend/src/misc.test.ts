@@ -40,8 +40,13 @@ describe('prefs (FS-06 R1)', () => {
   it('round-trips and clamps the dead zone', () => {
     const s = mem();
     expect(loadPrefs(s)).toEqual(DEFAULT_PREFS);
-    savePrefs({ deadzone: 0.5, showStatsOnStart: true }, s);
-    expect(loadPrefs(s)).toEqual({ deadzone: 0.3, showStatsOnStart: true });
+    savePrefs({ deadzone: 0.5, showStatsOnStart: true, inputMode: 'keyboard' }, s);
+    expect(loadPrefs(s)).toEqual({ deadzone: 0.3, showStatsOnStart: true, inputMode: 'keyboard' });
+  });
+  it('defaults the input mode to the gamepad and ignores unknown values', () => {
+    const s = mem();
+    s.setItem('chiaki-web.prefs.v1', JSON.stringify({ inputMode: 'joystick' }));
+    expect(loadPrefs(s).inputMode).toBe('gamepad');
   });
   it('survives garbage', () => {
     const s = mem();

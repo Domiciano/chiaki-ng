@@ -5,6 +5,7 @@
 import { ComboDetector, type ComboAction } from './combos';
 import { encodeInputV1, IDLE_STATE, statesEqual, type ControllerState } from './inputCodec';
 import { KeyboardFallback } from './keyboardFallback';
+import type { InputMode } from '../prefs';
 import { DEFAULT_DEADZONE, mapGamepad } from './mapping';
 
 export const KEEPALIVE_MS = 50;
@@ -19,6 +20,7 @@ export interface PollerOptions {
   onCombo?: (a: ComboAction) => void;
   onPadChange?: (pad: PadInfo | null) => void;
   deadzone?: number;
+  mode?: InputMode;
 }
 
 export function pickGamepad(pads: ReadonlyArray<Gamepad | null>): Gamepad | null {
@@ -37,9 +39,18 @@ export class GamepadPoller {
   private detachKeyboard: (() => void) | null = null;
   private padId: string | null = null;
   deadzone: number;
+  private mode: InputMode;
 
   constructor(private opts: PollerOptions) {
     this.deadzone = opts.deadzone ?? DEFAULT_DEADZONE;
+    this.mode = opts.mode ?? 'gamepad';
+    this.keyboard.setEnabled(this.mode === 'keyboard');
+  }
+
+  /** Gamepad mode ignores the keyboard; keyboard mode ignores the gamepad. */
+  setMode(mode: InputMode) {
+    this.mode = mode;
+    this.keyboard.setEnabled(mode === 'keyboard');
   }
 
   start() {
@@ -77,7 +88,7 @@ export class GamepadPoller {
       this.opts.onPadChange?.(pad ? { id: pad.id, standard: pad.mapping === 'standard' } : null);
     }
     if (this.paused) return;
-    const raw = pad ? mapGamepad(pad, this.deadzone) : this.keyboard.state();
+    const raw = this.mode === 'keyboard' ? this.keyboard.state() : pad ? mapGamepad(pad, this.deadzone) : IDLE_STATE;
     const { state, action } = this.combos.process(raw, now);
     if (action) this.opts.onCombo?.(action);
     if (!statesEqual(state, this.last) || now - this.lastSent >= KEEPALIVE_MS) this.sendState(state, now);

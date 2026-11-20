@@ -16,6 +16,9 @@
 
 namespace bridge {
 
+// Largest H.264 RTP fragment: fits the Tailscale MTU (1280) with headers (TS-03).
+constexpr size_t kMaxRtpFragment = 1100;
+
 struct PeerOptions
 {
 	std::string bind_ip;     // BRIDGE_BIND_IP: the only interface ICE gathers on

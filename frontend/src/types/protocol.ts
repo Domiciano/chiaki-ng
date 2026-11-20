@@ -23,6 +23,49 @@ export interface StreamSettings {
 
 export type SessionState = 'connecting' | 'streaming' | 'ended';
 
+export type Network = 'wifi' | 'mobile';
+
+/** Bytes split by the network the player said each session used. */
+export interface UsageTotals {
+  bytes: number;
+  wifi: number;
+  mobile: number;
+  /** Sessions nobody answered "Wi-Fi o datos" for. */
+  unknown: number;
+  sessions: number;
+}
+
+/** One session in the history (estimated bytes on the wire, both directions). */
+export interface UsageSession {
+  id: number;
+  startedAt: string;
+  month: string;
+  seconds: number;
+  bytes: number;
+  network: Network | null;
+}
+
+/** Data used streaming from one console. */
+export interface HostUsage {
+  hostId: string;
+  /** ISO-8601: first session or last reset; empty if never used. */
+  since: string;
+  /** Current month, local time ("YYYY-MM"). */
+  month: string;
+  total: UsageTotals;
+  thisMonth: UsageTotals;
+  /** Latest sessions, newest first. */
+  history: UsageSession[];
+}
+
+/** Sent with `session.ended` when the session moved data: the browser asks Wi-Fi or mobile. */
+export interface EndedUsage {
+  hostId: string;
+  sessionId: number;
+  bytes: number;
+  seconds: number;
+}
+
 // ---- browser -> bridge ----
 export type ClientMessage =
   | { type: 'hosts.list' }
@@ -36,6 +79,9 @@ export type ClientMessage =
   | { type: 'settings.set'; hostId?: string; settings: Partial<StreamSettings> }
   /** The console goes back to following the defaults. */
   | { type: 'settings.reset'; hostId: string }
+  | { type: 'usage.get'; hostId: string }
+  | { type: 'usage.reset'; hostId: string }
+  | { type: 'usage.tag'; hostId: string; sessionId: number; network: Network }
   | { type: 'session.start'; hostId: string }
   | { type: 'sdp.answer'; sdp: string }
   | { type: 'ice.candidate'; candidate: string; mid: string }
@@ -53,12 +99,13 @@ export type ServerMessage =
   | { type: 'regist.result'; ok: boolean; hostId?: string; error?: string }
   /** `custom` (only with hostId): the console has its own settings instead of the defaults. */
   | { type: 'settings'; settings: StreamSettings; hostId?: string; custom?: boolean }
+  | ({ type: 'usage' } & HostUsage)
   | { type: 'session.started'; hostId: string }
   | { type: 'sdp.offer'; sdp: string }
   | { type: 'ice.candidate'; candidate: string; mid: string }
   | { type: 'session.state'; state: SessionState }
   | { type: 'session.pin_request'; incorrect: boolean }
-  | { type: 'session.ended'; reason: string; reasonText: string }
+  | { type: 'session.ended'; reason: string; reasonText: string; usage?: EndedUsage }
   | { type: 'error'; code: string; message: string };
 
 export type WithId<T> = T & { id?: string };
@@ -79,6 +126,8 @@ export interface BridgeStats {
   fps: number;
   bitrateKbps: number;
   framesLost: number;
+  /** Estimated data used by this session so far, both directions. */
+  sessionBytes?: number;
   width: number;
   height: number;
   rttMs?: number;

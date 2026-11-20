@@ -75,13 +75,12 @@ fieldset { border: 1px solid var(--line); border-radius: 8px; display: flex; fle
 
 /* Portrait: a row under the video. */
 .stream-toolbar { display: flex; justify-content: center; align-items: stretch; gap: 4px; flex-wrap: wrap; padding: 6px max(6px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); background: #000; }
-.tool-button, .pad-indicator { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 56px; min-height: 52px; padding: 6px 8px; border-radius: 10px; color: #c9d1d9; }
+.tool-button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 56px; min-height: 52px; padding: 6px 8px; border-radius: 10px; color: #c9d1d9; }
 .tool-button { background: transparent; border: 1px solid transparent; }
 .tool-button:hover:not(:disabled), .tool-button:focus-visible { background: #ffffff14; border-color: transparent; }
 .tool-button:active { background: #ffffff26; }
 .tool-button.active { color: var(--accent); }
 .tool-button.sleep-button { color: #ff8a8a; }
-.pad-indicator.muted { opacity: 0.6; }
 .tool-icon { position: relative; display: flex; }
 .tool-badge { position: absolute; top: -2px; right: -4px; width: 9px; height: 9px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 2px #000; }
 .tool-label { font-size: 11px; line-height: 1.1; white-space: nowrap; }
@@ -91,7 +90,7 @@ fieldset { border: 1px solid var(--line); border-radius: 8px; display: flex; fle
   .stream { flex-direction: row; }
   .stream-toolbar { order: -1; flex-direction: column; flex-wrap: nowrap; justify-content: center; overflow-y: auto; padding: calc(6px + env(safe-area-inset-top)) 4px calc(6px + env(safe-area-inset-bottom)) calc(4px + env(safe-area-inset-left)); }
   .stream-stage { padding-top: 0; padding-right: env(safe-area-inset-right); }
-  .tool-button, .pad-indicator { min-width: 48px; min-height: 48px; padding: 6px; }
+  .tool-button { min-width: 48px; min-height: 48px; padding: 6px; }
   .tool-label { display: none; }
 }
 
@@ -101,3 +100,22 @@ fieldset { border: 1px solid var(--line); border-radius: 8px; display: flex; fle
 
 .modal-backdrop { position: fixed; inset: 0; background: #0009; display: flex; align-items: center; justify-content: center; z-index: 10; }
 .modal { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; width: min(420px, 92vw); display: flex; flex-direction: column; gap: 10px; }
+
+/* ---- per-console page ---- */
+.usage { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 8px 0; }
+.usage dt { color: var(--muted); }
+.usage dd { margin: 0; }
+.danger-zone { border-color: #6e2a2a; }
+.usage dd b { margin-right: 4px; }
+.usage-split { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; margin-top: 2px; }
+.net-mobile { color: var(--warn); }
+.net-wifi { color: var(--accent); }
+.session-list { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; }
+.session-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.session-row:first-child { border-top: 0; }
+.net-badge { min-height: 32px; padding: 4px 12px; border-radius: 999px; background: transparent; font-size: 13px; }
+.net-badge.net-mobile { border-color: var(--warn); }
+.net-badge.net-wifi { border-color: var(--accent); }
+.net-ask { display: flex; gap: 6px; }
+.net-ask button { min-height: 32px; padding: 4px 10px; font-size: 13px; }
+.network-choice button { flex: 1; min-height: 48px; font-size: 16px; }

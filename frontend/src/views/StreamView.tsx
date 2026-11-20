@@ -11,20 +11,21 @@ import { unlockIceInterfaces } from '../rtc/iceUnlock';
 import { useSignal } from '../signal/context';
 import { Icon, type IconName } from '../components/Icons';
 import { SignalError } from '../signal/SignalClient';
-import { loadPrefs } from '../prefs';
-import type { BridgeStats, ControlIn, SessionState } from '../types/protocol';
+import { loadPrefs, savePrefs, type InputMode } from '../prefs';
+import type { BridgeStats, ControlIn, EndedUsage, Network, SessionState } from '../types/protocol';
+import { formatBytes, formatDuration } from '../format';
 
 export const WEBRTC_TIMEOUT_MS = 15000; // FS-04 A4
 
 type Phase = SessionState | 'starting' | 'failed';
 
-function ToolButton(props: { icon: IconName; label: string; onClick: () => void; active?: boolean; warn?: boolean; className?: string }) {
+function ToolButton(props: { icon: IconName; label: string; onClick: () => void; active?: boolean; warn?: boolean; className?: string; title?: string }) {
   return (
     <button
       className={`tool-button${props.active ? ' active' : ''}${props.className ? ' ' + props.className : ''}`}
       onClick={props.onClick}
-      title={props.label}
-      aria-label={props.label}
+      title={props.title ?? props.label}
+      aria-label={props.title ?? props.label}
       aria-pressed={props.active}
     >
       <span className="tool-icon">
@@ -77,6 +78,7 @@ export default function StreamView() {
   const peerRef = useRef<StreamPeer | null>(null);
   const pollerRef = useRef<GamepadPoller | null>(null);
   const endedRef = useRef(false);
+  const bridgeEndedRef = useRef(false); // `session.ended` arrived
 
   const [phase, setPhase] = useState<Phase>('starting');
   const [endText, setEndText] = useState<string | null>(null);
@@ -87,17 +89,45 @@ export default function StreamView() {
   const [keyboard, setKeyboard] = useState<string | null>(null);
   const [exitOpen, setExitOpen] = useState(false);
   const [pad, setPad] = useState<PadInfo | null>(null);
+  const [inputMode, setInputMode] = useState<InputMode>(() => loadPrefs().inputMode);
   const [needsTap, setNeedsTap] = useState(false); // only when the browser blocks audio autoplay
   const [fsHelpOpen, setFsHelpOpen] = useState(false);
+  // End of session: wait for the bridge's `session.ended` (with the data used), then ask
+  // "Wi-Fi o datos" so the session lands in the history with its network.
+  const [stopping, setStopping] = useState(false);
+  const [endUsage, setEndUsage] = useState<EndedUsage | null>(null);
 
   const stop = useCallback(
     (sleep: boolean) => {
-      if (!endedRef.current) signal.send({ type: 'session.stop', sleep });
+      if (endedRef.current) {
+        navigate('/');
+        return;
+      }
+      signal.send({ type: 'session.stop', sleep });
       endedRef.current = true;
-      navigate('/');
+      setStopping(true);
+      setExitOpen(false);
+      // If the bridge never confirms (e.g. the WebSocket dropped), do not trap the player here.
+      setTimeout(() => {
+        if (!bridgeEndedRef.current) navigate('/');
+      }, 8000);
     },
     [signal, navigate],
   );
+
+  const toggleInputMode = () => {
+    const next: InputMode = inputMode === 'gamepad' ? 'keyboard' : 'gamepad';
+    setInputMode(next);
+    savePrefs({ ...loadPrefs(), inputMode: next });
+    pollerRef.current?.setMode(next);
+  };
+
+  const answerNetwork = (network: Network) => {
+    const u = endUsage;
+    setEndUsage(null);
+    if (u) void signal.request({ type: 'usage.tag', hostId: u.hostId, sessionId: u.sessionId, network }).catch(() => {});
+    navigate('/');
+  };
 
   useEffect(() => {
     endedRef.current = false;
@@ -135,6 +165,7 @@ export default function StreamView() {
           send: (b) => peer.sendInput(b),
           deadzone: loadPrefs().deadzone,
           onPadChange: setPad,
+          mode: loadPrefs().inputMode,
           onCombo: (a) => (a === 'toggleStats' ? setShowStats((v) => !v) : setExitOpen(true)),
         });
         pollerRef.current = poller;
@@ -160,8 +191,11 @@ export default function StreamView() {
       signal.on('session.ended', (m) => {
         if (!started) return;
         endedRef.current = true;
+        bridgeEndedRef.current = true;
+        setStopping(false);
+        setEndUsage(m.usage ?? null);
         setPhase('ended');
-        setEndText(m.reasonText);
+        setEndText(m.reason === 'stopped' ? null : m.reasonText);
       }),
     ];
 
@@ -275,17 +309,52 @@ export default function StreamView() {
             if (window.confirm('¿Salir y poner la PS5 en reposo?')) stop(true);
           }}
         />
-        <span
-          className={`pad-indicator ${pad ? 'ok' : 'muted'}`}
-          title={pad ? `Mando: ${pad.id.slice(0, 48)}${pad.standard ? '' : ' (mapeo no estándar)'}` : 'Sin mando: usa el teclado o pulsa un botón del mando'}
-          role="status"
-        >
-          <Icon name="gamepad" />
-          <span className="tool-label">{pad ? 'Mando' : 'Sin mando'}</span>
-        </span>
+        <ToolButton
+          icon={inputMode === 'gamepad' ? 'gamepad' : 'keyboard'}
+          label={inputMode === 'gamepad' ? 'Mando' : 'Teclado'}
+          active={inputMode === 'gamepad'}
+          warn={inputMode === 'gamepad' && !pad}
+          title={
+            inputMode === 'gamepad'
+              ? pad
+                ? `Solo mando (${pad.id.slice(0, 40)}${pad.standard ? '' : ', mapeo no estándar'}). Toca para usar el teclado`
+                : 'Solo mando, pero no se detecta ninguno: pulsa un botón del mando. Toca para usar el teclado'
+              : 'Solo teclado. Toca para usar el mando'
+          }
+          onClick={toggleInputMode}
+        />
       </nav>
 
-      {over && (
+      {stopping && !over && (
+        <div className="modal-backdrop">
+          <div className="modal">
+            <p>Cerrando la sesión…</p>
+          </div>
+        </div>
+      )}
+
+      {over && endUsage && (
+        <div className="modal-backdrop">
+          <div className="modal">
+            <h3>Sesión terminada</h3>
+            {endText && <p className="muted">{endText}</p>}
+            <p>
+              <b>{formatBytes(endUsage.bytes)}</b> en {formatDuration(endUsage.seconds)}.
+            </p>
+            <p>¿Esta sesión fue con Wi-Fi o con datos móviles?</p>
+            <div className="actions network-choice">
+              <button className="primary" onClick={() => answerNetwork('wifi')}>
+                Wi-Fi
+              </button>
+              <button className="primary" onClick={() => answerNetwork('mobile')}>
+                Datos móviles
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {over && !endUsage && (
         <div className="modal-backdrop">
           <div className="modal">
             <h3>{phase === 'failed' ? 'No se pudo iniciar' : 'Sesión terminada'}</h3>
