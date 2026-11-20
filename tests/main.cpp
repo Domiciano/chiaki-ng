@@ -1,0 +1,259 @@
+// SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
+// Bridge unit tests (TS-07): input codec against shared vectors, stores, signaling helpers.
+
+#include "desktopimport.hpp"
+#include "h264.hpp"
+#include "hex.hpp"
+#include "hoststore.hpp"
+#include "inputcodec.hpp"
+#include "settingsstore.hpp"
+#include "signalserver.hpp"
+#include "tailscale.hpp"
+
+#include <nlohmann/json.hpp>
+
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <string>
+#include <vector>
+
+static int g_failed = 0, g_checks = 0;
+
+#define CHECK(cond) do { g_checks++; if(!(cond)) { g_failed++; std::fprintf(stderr, "  FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); } } while(0)
+
+using nlohmann::json;
+using namespace bridge;
+
+static void TestInputVectors()
+{
+	std::ifstream f(std::string(FIXTURES_DIR) + "/input-v1.json");
+	CHECK(f.good());
+	if(!f)
+		return;
+	json j = json::parse(f);
+	CHECK(j["size"] == INPUT_V1_SIZE);
+	for(const auto &c : j["cases"])
+	{
+		auto bytes = HexDecode(c["hex"].get<std::string>());
+		CHECK(bytes && bytes->size() == INPUT_V1_SIZE);
+		auto m = DecodeInputV1(bytes->data(), bytes->size());
+		CHECK(m.has_value());
+		if(!m)
+			continue;
+		const auto &s = c["state"];
+		CHECK(m->seq == c["seq"].get<uint16_t>());
+		CHECK(m->state.buttons == s["buttons"].get<uint32_t>());
+		CHECK(m->state.l2_state == s["l2"].get<uint8_t>());
+		CHECK(m->state.r2_state == s["r2"].get<uint8_t>());
+		CHECK(m->state.left_x == s["leftX"].get<int16_t>());
+		CHECK(m->state.left_y == s["leftY"].get<int16_t>());
+		CHECK(m->state.right_x == s["rightX"].get<int16_t>());
+		CHECK(m->state.right_y == s["rightY"].get<int16_t>());
+		CHECK(m->state.touches[0].id == -1 && m->state.touches[1].id == -1);
+		CHECK(m->state.accel_y == 1.0f); // zero motion keeps chiaki idle values
+
+		// Encoding the decoded state with zero motion must give back the same bytes.
+		ChiakiControllerState st = m->state;
+		st.gyro_x = st.gyro_y = st.gyro_z = st.accel_x = st.accel_y = st.accel_z = 0;
+		uint8_t out[INPUT_V1_SIZE];
+		EncodeInputV1(m->seq, st, out);
+		CHECK(HexEncode(out, INPUT_V1_SIZE) == c["hex"].get<std::string>());
+	}
+
+	uint8_t bad[INPUT_V1_SIZE] = {2};
+	CHECK(!DecodeInputV1(bad, sizeof(bad)));      // unknown version
+	CHECK(!DecodeInputV1(bad, 10));               // wrong size
+}
+
+static void TestSequencer()
+{
+	InputSequencer s;
+	CHECK(s.Accept(10));
+	CHECK(!s.Accept(10));
+	CHECK(!s.Accept(9));
+	CHECK(s.Accept(11));
+	CHECK(s.Accept(65535) == false); // 65535 is "before" 11 in wrap-around order
+	InputSequencer w;
+	CHECK(w.Accept(65534));
+	CHECK(w.Accept(65535));
+	CHECK(w.Accept(0));
+	CHECK(w.Accept(1));
+	CHECK(!w.Accept(65535));
+}
+
+static void TestHexBase64()
+{
+	uint8_t d[] = {0x00, 0x01, 0xab, 0xff};
+	CHECK(HexEncode(d, 4) == "0001abff");
+	CHECK(HexDecode("0001ABff") == std::vector<uint8_t>(d, d + 4));
+	CHECK(!HexDecode("abc"));
+	CHECK(!HexDecode("zz"));
+	uint8_t acc[] = {1, 2, 3, 4, 5, 6, 7, 8};
+	std::string b = Base64Encode(acc, 8);
+	CHECK(b == "AQIDBAUGBwg=");
+	CHECK(Base64Decode(b) == std::vector<uint8_t>(acc, acc + 8));
+	CHECK(!Base64Decode("A*=="));
+	CHECK(Base64Encode((const uint8_t *)"ab", 2) == "YWI=");
+	CHECK(Base64Encode((const uint8_t *)"abc", 3) == "YWJj");
+}
+
+static RegisteredHost SampleHost()
+{
+	RegisteredHost h;
+	h.server_mac = {0x00, 0xe4, 0x21, 0x1a, 0xd3, 0x15};
+	h.id = HexEncode(h.server_mac.data(), 6);
+	h.nickname = "PS5-315";
+	const char key[] = "1a2b3c4d";
+	std::memset(h.regist_key.data(), 0, h.regist_key.size());
+	std::memcpy(h.regist_key.data(), key, 8);
+	for(size_t i = 0; i < h.morning.size(); i++)
+		h.morning[i] = uint8_t(i * 7);
+	h.last_address = "192.168.1.2";
+	h.psn_account_id = std::array<uint8_t, 8>{1, 2, 3, 4, 5, 6, 7, 8};
+	return h;
+}
+
+static void TestHostStore()
+{
+	RegisteredHost h = SampleHost();
+	CHECK(h.WakeCredential() == 0x1a2b3c4dULL);
+	auto j = HostToJson(h);
+	CHECK(j["id"] == "00e4211ad315");
+	CHECK(j["psnAccountId"] == "AQIDBAUGBwg=");
+	auto back = HostFromJson(j);
+	CHECK(back && back->regist_key == h.regist_key && back->morning == h.morning && back->last_address == h.last_address);
+	CHECK(back && back->psn_account_id == h.psn_account_id);
+	json broken = j;
+	broken["registKey"] = "00";
+	CHECK(!HostFromJson(broken));
+
+	auto dir = std::filesystem::temp_directory_path() / "chiaki-web-bridge-test";
+	std::filesystem::remove_all(dir);
+	std::string path = (dir / "hosts.json").string();
+	{
+		HostStore s(path);
+		CHECK(s.Load()); // missing file is fine
+		s.Upsert(h);
+		CHECK(s.AddManualAddress("192.168.1.2"));
+		CHECK(!s.AddManualAddress("192.168.1.2"));
+	}
+	{
+		HostStore s(path);
+		CHECK(s.Load());
+		CHECK(s.Hosts().size() == 1);
+		CHECK(s.Find("00e4211ad315").has_value());
+		CHECK(s.ManualAddresses().size() == 1); // CA-02.6: survives a restart
+		CHECK(s.Remove("00e4211ad315"));
+		CHECK(s.Hosts().empty());
+	}
+	std::filesystem::remove_all(dir);
+}
+
+static void TestSettings()
+{
+	StreamSettings s;
+	CHECK(!SettingsFromJson(json{{"resolution", "1080p"}, {"fps", 30}, {"bitrateKbps", 15000}}, s));
+	CHECK(s.resolution == "1080p" && s.fps == 30 && s.bitrate_kbps == 15000);
+	auto p = s.VideoProfile();
+	CHECK(p.width == 1920 && p.height == 1080 && p.max_fps == 30 && p.bitrate == 15000 && p.codec == CHIAKI_CODEC_H264);
+	StreamSettings t = s;
+	CHECK(SettingsFromJson(json{{"bitrateKbps", 1000}}, t).has_value()); // CA-06.3
+	CHECK(SettingsFromJson(json{{"bitrateKbps", 60000}}, t).has_value());
+	CHECK(SettingsFromJson(json{{"fps", 45}}, t).has_value());
+	CHECK(SettingsFromJson(json{{"resolution", "4k"}}, t).has_value());
+	CHECK(t.bitrate_kbps == 15000); // rejected payload leaves settings unchanged
+	StreamSettings d;
+	auto dp = d.VideoProfile();
+	CHECK(dp.width == 1280 && dp.height == 720 && dp.max_fps == 60 && dp.bitrate > 0);
+}
+
+static void TestH264()
+{
+	// AUD-less IDR access unit: SPS (High 4.2), PPS, IDR slice
+	std::vector<uint8_t> au = {0, 0, 0, 1, 0x67, 0x64, 0x00, 0x2a, 0xac, 0, 0, 1, 0x68, 0xee, 0x3c, 0x80, 0, 0, 0, 1, 0x65, 0x88, 0x84};
+	auto nals = h264::SplitAnnexB(au.data(), au.size());
+	CHECK(nals.size() == 3);
+	CHECK(nals.size() == 3 && nals[0].Type() == h264::NAL_SPS && nals[1].Type() == h264::NAL_PPS && nals[2].Type() == h264::NAL_IDR);
+	CHECK(nals.size() == 3 && nals[0].size == 5 && nals[1].size == 4 && nals[2].size == 3);
+	CHECK(h264::ProfileLevelId(nals[0]) == std::string("64002a"));
+
+	h264::ParameterSetCache cache;
+	bool key = false;
+	auto out = cache.Process(au.data(), au.size(), &key);
+	CHECK(key && out == au);
+	CHECK(cache.ProfileLevel() == std::string("64002a"));
+	// A later IDR without parameter sets gets them prepended.
+	std::vector<uint8_t> idr = {0, 0, 0, 1, 0x65, 0x11};
+	out = cache.Process(idr.data(), idr.size(), &key);
+	CHECK(key);
+	auto on = h264::SplitAnnexB(out.data(), out.size());
+	CHECK(on.size() == 3 && on[0].Type() == h264::NAL_SPS && on[1].Type() == h264::NAL_PPS && on[2].Type() == h264::NAL_IDR);
+	// P-frames pass through untouched.
+	std::vector<uint8_t> p = {0, 0, 0, 1, 0x41, 0x9a};
+	out = cache.Process(p.data(), p.size(), &key);
+	CHECK(!key && out == p);
+}
+
+static void TestTailscalePath()
+{
+	json status = json::parse(R"({
+		"Self": {"TailscaleIPs": ["100.75.89.61", "fd7a::1"]},
+		"Peer": {
+			"k1": {"TailscaleIPs": ["100.81.155.58"], "CurAddr": "191.1.2.3:41641", "Relay": "mia"},
+			"k2": {"TailscaleIPs": ["100.66.221.98"], "CurAddr": "", "Relay": "mia"}
+		}})");
+	CHECK(TailscalePathFromStatus(status, "100.81.155.58") == "direct");
+	CHECK(TailscalePathFromStatus(status, "100.66.221.98") == "derp:mia");
+	CHECK(TailscalePathFromStatus(status, "100.75.89.61") == "local");
+	CHECK(TailscalePathFromStatus(status, "100.1.1.1") == "unknown");
+	CHECK(TailscalePathFromStatus(json::object(), "100.1.1.1") == "unknown");
+}
+
+static void TestQtByteArray()
+{
+	std::u16string s = u"@ByteArray(";
+	s += char16_t(0x00); s += char16_t(0xe4); s += char16_t(0x21); s += u')';
+	auto v = DecodeQtByteArray(s);
+	CHECK(v && *v == std::vector<uint8_t>({0x00, 0xe4, 0x21}));
+	CHECK(!DecodeQtByteArray(u"plain"));
+	CHECK(!DecodeQtByteArray(u"@ByteArray(Ā)"));
+}
+
+static void TestHostList()
+{
+	RegisteredHost reg = SampleHost();
+	DiscoveredHost d{"00e4211ad315", "PS5-315", "192.168.1.2", "standby", true, ""};
+	auto list = BuildHostList({d}, {reg}, {"192.168.1.2"});
+	CHECK(list.size() == 1 && list[0]["registered"] == true && list[0]["state"] == "standby" && list[0]["manual"] == true);
+	// FS-02 A2: registered but silent → unknown with last address.
+	auto silent = BuildHostList({}, {reg}, {});
+	CHECK(silent.size() == 1 && silent[0]["state"] == "unknown" && silent[0]["address"] == "192.168.1.2");
+	// No secrets leak into the browser-facing list (CA-01.4).
+	CHECK(silent.dump().find("registKey") == std::string::npos && silent.dump().find("morning") == std::string::npos);
+}
+
+int main()
+{
+	struct { const char *name; void (*fn)(); } tests[] = {
+		{"input_vectors", TestInputVectors},
+		{"input_sequencer", TestSequencer},
+		{"hex_base64", TestHexBase64},
+		{"host_store", TestHostStore},
+		{"settings", TestSettings},
+		{"h264", TestH264},
+		{"tailscale_path", TestTailscalePath},
+		{"qt_bytearray", TestQtByteArray},
+		{"host_list", TestHostList},
+	};
+	for(auto &t : tests)
+	{
+		int before = g_failed;
+		t.fn();
+		std::printf("%-18s %s\n", t.name, g_failed == before ? "ok" : "FAILED");
+	}
+	std::printf("%d checks, %d failed\n", g_checks, g_failed);
+	return g_failed ? 1 : 0;
+}
