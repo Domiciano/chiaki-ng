@@ -32,7 +32,8 @@ Este documento define cómo viajan el control, el media y el input entre el nave
   - Se agregan `RtcpNackResponder` y `RtcpSrReporter`.
   - Tamaño máximo de paquete RTP de unos 1200 bytes, para caber en la MTU de 1280 del perfil Tailscale ([TS-06](TS-06-despliegue-docker-compose.md#perfil-tailscale-recomendado)).
   - Un PLI o FIR del navegador llama a `chiaki_session_request_idr`. Para no saturar, se limita a uno cada 500 ms.
-- **Track de audio** (`sendonly`): Opus a 48 kHz, 2 canales, con `OpusRtpPacketizer` y reloj de 48 kHz.
+- **Track de audio** (`sendonly`): Opus a 48 kHz, 2 canales, con `OpusRtpPacketizer` y reloj de 48 kHz. Va en un **`msid` distinto** al del video (`chiaki-audio`): si comparten stream, el navegador sincroniza labios y retrasa el video para alinearlo con el audio. Medido en el spike T-01: con el mismo stream el objetivo del jitter buffer subía de 35 a 78 ms; separado queda estable en ~11 ms. En el navegador el audio se reproduce en un `<audio>` propio.
+- **Momento de la oferta:** el puente crea la oferta al recibir el primer SPS del PS5, para anunciar su `profile-level-id` real (el PS5-315 emite `4d4028`, Main 4.0, aceptado por Chrome). El `PeerConnection` se crea en un hilo propio, **nunca en el callback de video** de `chiaki-lib`, que es el hilo de recepción de Takion: bloquearlo pierde paquetes del PS5 (en el spike, ~1 s de frames corruptos).
 - **Transceiver de audio N→P**: se negocia `inactive` desde v0.1.0 y queda reservado para el micrófono ([TS-11](../../v0.3.0/technical/TS-11-microfono-webrtc.md)), para poder activarlo sin renegociar el SDP.
 - **DataChannel `input`**: `ordered=false`, `maxRetransmits=0`, binario.
 - **DataChannel `control`**: fiable y ordenado, JSON.
@@ -52,6 +53,8 @@ Formato común: `{ "type": "...", "id": "<opcional, correlación>", ...payload }
 | N→P | `regist.start` | `address`, `pin` (8 dígitos), `psnAccountId` (base64) |
 | P→N | `regist.result` | `ok`, `hostId?`, `error?` |
 | N→P | `hosts.forget` | `hostId` |
+| N→P | `hosts.add` / `hosts.remove` | `address` (IPv4): agrega o quita una consola por IP (FS-02 R4); responde `hosts.added` / `hosts.removed` |
+| P→N | `hello` | `version` (al conectar) |
 | N→P | `settings.get` / `settings.set` | `settings` (ver [FS-06](../functional/FS-06-ajustes.md)) |
 | N→P | `session.start` | `hostId` |
 | P→N | `sdp.offer` | `sdp` |
@@ -90,7 +93,7 @@ El puente decodifica el mensaje, rellena un `ChiakiControllerState` (partiendo d
 | N→P | `keyboard.set_text` / `.accept` / `.reject` | `text?` | `chiaki_session_keyboard_*` |
 | P→N | `keyboard.open` / `.text` / `.close` | `text?` | `CHIAKI_EVENT_KEYBOARD_*` |
 | P→N | `rumble` | `left`, `right` (0..255) | `CHIAKI_EVENT_RUMBLE` (`ChiakiRumbleEvent`) |
-| P→N | `stats` | `bitrateKbps`, `framesLost`, `fps` (cada 1 s), `tsPath` (`direct` \| `derp:<región>` \| `unknown`, cada 5 s) | contadores del puente; `tsPath` sale de `tailscale status --json` ([TS-06](TS-06-despliegue-docker-compose.md#ruta-directa-evitar-derp)) |
+| P→N | `stats` | `bitrateKbps`, `framesLost`, `fps`, `width`, `height`, `remoteAddress` (cada 1 s), `rttMs` (RTT de SCTP: se infla con los ACK retrasados; el overlay usa el `currentRoundTripTime` del par ICE del navegador), `tsPath` (`direct` \| `derp:<región>` \| `unknown`, cada 5 s) | contadores del puente; `tsPath` sale de `tailscale status --json` ([TS-06](TS-06-despliegue-docker-compose.md#ruta-directa-evitar-derp)) |
 
 ## Código de chiaki-ng que se reutiliza
 

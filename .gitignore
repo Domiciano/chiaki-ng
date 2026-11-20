@@ -1,0 +1,8 @@
+# build trees and local runtime data (hosts.json holds console secrets)
+bridge/build/
+data/
+certs/
+htpasswd
+.env
+frontend/node_modules/
+frontend/dist/

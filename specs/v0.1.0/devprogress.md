@@ -8,16 +8,16 @@ Estados: `PENDIENTE`, `EN CURSO`, `HECHO`, `BLOQUEADO`.
 
 | ID tarea | Spec | Descripción | Estado | Fecha | Notas |
 |---|---|---|---|---|---|
-| T-01 | TS-00, TS-03 | **Spike de viabilidad** (en el host Windows de casa, ver T-26): un binario mínimo con `chiaki-lib` + libdatachannel inicia una sesión con un PS5 (con la `regist_key` del cliente de escritorio) y una página HTML mínima reproduce el video H.264 por WebRTC. Medir el salto de latencia y validar el `profile-level-id`, SPS/PPS y el signo de los ejes. **Puerta: si falla, se detiene la versión.** | PENDIENTE | | |
-| T-02 | TS-02 | Esqueleto de `web/bridge/`: CMake con `add_subdirectory` de la raíz, opciones sin GUI/CLI/FFmpeg, `FetchContent` de libdatachannel y nlohmann/json, binario `chiaki-web-bridge` | PENDIENTE | | |
-| T-03 | TS-02, TS-03 | `SignalServer`: WebSocket en `:8090`, despacho JSON, errores y `GET /health` | PENDIENTE | | |
-| T-04 | TS-02 | `HostStore` y `SettingsStore`: `/data/hosts.json` (0600) y `/data/settings.json` | PENDIENTE | | |
-| T-05 | TS-02, FS-02 | `DiscoveryService` (broadcast + sondeo unicast de `BRIDGE_MANUAL_HOSTS` y de los hosts agregados por IP) y `WakeService`, con empuje de `hosts.updated` | PENDIENTE | | CA-02.1..CA-02.4, CA-02.6 |
-| T-06 | TS-02, FS-03 | `RegistService` (`regist.start` → `regist.result`), sin registrar el PIN en los logs | PENDIENTE | | CA-03.1, CA-03.2, CA-03.4, CA-03.5 |
-| T-07 | TS-02, TS-03, FS-04 | `StreamSession` + `WebRtcPeer`: oferta, ICE, track H.264 (NACK, SR, PLI → IDR) y track Opus | PENDIENTE | | CA-04.1..CA-04.5 |
-| T-08 | TS-03, FS-04 | DataChannel `control`: home, teclado, rumble, stats, PIN de login, `goto_bed` y fin de sesión | PENDIENTE | | CA-04.6, CA-04.8 |
-| T-09 | TS-03, FS-05 | DataChannel `input`: decodificador binario v1 → `chiaki_session_set_controller_state`, descartando las secuencias viejas | PENDIENTE | | |
-| T-10 | FS-04 | Cierre de sesión al caerse el WebSocket o el peer; una sola sesión a la vez | PENDIENTE | | CA-04.7 |
+| T-01 | TS-00, TS-03 | **Spike de viabilidad** (en el host Windows de casa, ver T-26): un binario mínimo con `chiaki-lib` + libdatachannel inicia una sesión con un PS5 (con la `regist_key` del cliente de escritorio) y una página HTML mínima reproduce el video H.264 por WebRTC. Medir el salto de latencia y validar el `profile-level-id`, SPS/PPS y el signo de los ejes. **Puerta: si falla, se detiene la versión.** | HECHO | 2026-11-19 | Local (navegador en el host, por la IP de Tailscale). Falta repetir desde la tablet por Tailscale (T-25/T-27) y el signo de los ejes con un mando real (T-23) |
+| T-02 | TS-02 | Esqueleto de `web/bridge/`: CMake con `add_subdirectory` de la raíz, opciones sin GUI/CLI/FFmpeg, `FetchContent` de libdatachannel y nlohmann/json, binario `chiaki-web-bridge` | HECHO | 2026-11-19 | MSYS2 UCRT64, libdatachannel v0.24.6 por FetchContent |
+| T-03 | TS-02, TS-03 | `SignalServer`: WebSocket en `:8090`, despacho JSON, errores y `GET /health` | EN CURSO | 2026-11-19 | WebSocket y despacho hechos; falta `GET /health` (el WebSocketServer de libdatachannel no sirve HTTP) |
+| T-04 | TS-02 | `HostStore` y `SettingsStore`: `/data/hosts.json` (0600) y `/data/settings.json` | HECHO | 2026-11-19 | `--import-desktop`; 0600 solo fuera de Windows |
+| T-05 | TS-02, FS-02 | `DiscoveryService` (broadcast + sondeo unicast de `BRIDGE_MANUAL_HOSTS` y de los hosts agregados por IP) y `WakeService`, con empuje de `hosts.updated` | HECHO | 2026-11-19 | CA-02.1..CA-02.4, CA-02.6; Despertar desde reposo verificado: 8,8–9,2 s |
+| T-06 | TS-02, FS-03 | `RegistService` (`regist.start` → `regist.result`), sin registrar el PIN en los logs | EN CURSO | 2026-11-19 | CA-03.1, CA-03.2, CA-03.4, CA-03.5; Implementado; sin probar con un PIN real |
+| T-07 | TS-02, TS-03, FS-04 | `StreamSession` + `WebRtcPeer`: oferta, ICE, track H.264 (NACK, SR, PLI → IDR) y track Opus | HECHO | 2026-11-19 | CA-04.1..CA-04.5; Video y audio verificados con el PS5 |
+| T-08 | TS-03, FS-04 | DataChannel `control`: home, teclado, rumble, stats, PIN de login, `goto_bed` y fin de sesión | EN CURSO | 2026-11-19 | CA-04.6, CA-04.8; Implementado; falta probar teclado, rumble y PIN de login |
+| T-09 | TS-03, FS-05 | DataChannel `input`: decodificador binario v1 → `chiaki_session_set_controller_state`, descartando las secuencias viejas | HECHO | 2026-11-19 | Cruceta verificada en el menú del PS5 |
+| T-10 | FS-04 | Cierre de sesión al caerse el WebSocket o el peer; una sola sesión a la vez | EN CURSO | 2026-11-19 | CA-04.7; Implementado; falta la prueba de CA-04.7 |
 | T-11 | TS-04 | Esqueleto de `web/frontend/` (Vite + React + TS), router, `types/protocol.ts` y `SignalClient` | PENDIENTE | | |
 | T-12 | TS-04, FS-02, FS-03 | Vistas Consolas y Registro | PENDIENTE | | CA-02.5, CA-03.3 |
 | T-13 | TS-04, FS-04 | `StreamView`: `StreamPeer`, pantalla completa, `jitterBufferTarget`, `StatsOverlay`, `PinDialog`, `OnScreenKeyboardDialog`, diálogo de salida | PENDIENTE | | CA-04.9 |
@@ -27,14 +27,14 @@ Estados: `PENDIENTE`, `EN CURSO`, `HECHO`, `BLOQUEADO`.
 | T-17 | TS-04, FS-01 | Vista "Acerca de" (versión y enlace AGPL); verificar que no hay secretos en el navegador | PENDIENTE | | CA-01.4, CA-01.5 |
 | T-18 | TS-06, FS-01 | `docker-compose.yml`, Dockerfiles, `nginx.conf`, `.env.example`, `.dockerignore`, `.gitignore` (certs, htpasswd) | PENDIENTE | | CA-01.1, CA-01.2, CA-01.3 |
 | T-19 | TS-06 | Documentar la alternativa `macvlan` (`docker-compose.macvlan.yml`) | PENDIENTE | | |
-| T-20 | TS-07 | Pruebas del puente (input, señalización, stores) y vectores compartidos en `web/shared/fixtures/input-v1.json` | PENDIENTE | | |
+| T-20 | TS-07 | Pruebas del puente (input, señalización, stores) y vectores compartidos en `web/shared/fixtures/input-v1.json` | EN CURSO | 2026-11-19 | `chiaki-web-bridge-tests` (145 comprobaciones) y `input-v1.json` |
 | T-21 | TS-07 | Pruebas `vitest` del frontend (mapeo, zona muerta, codec, `SignalClient`) | PENDIENTE | | |
 | T-22 | TS-07 | Job de CI opcional `web` (frontend + puente) | PENDIENTE | | |
 | T-23 | TS-07 | Ejecutar la lista de prueba manual con un PS5 real (12 puntos) y registrar los resultados aquí | PENDIENTE | | CA-04.10, CA-05.6, CA-05.8 |
 | T-24 | — | Guía de instalación en `web/README.md` (submódulos, `.env`, certificados, htpasswd, firewall) | PENDIENTE | | |
 | T-25 | TS-06, FS-01 | Perfil Tailscale: `tailscale serve` o `tailscale cert`, `BRIDGE_ANNOUNCE_IP` con la IP de Tailscale, `auth_basic` opcional, ACL de la tailnet y prueba desde un celular en datos móviles | PENDIENTE | | CA de TS-06 (perfil Tailscale), FS-01 R4 |
 | T-27 | TS-06, TS-03, FS-04 | **Ruta directa de Tailscale:** quitar el doble NAT o reenviar 41641/UDP (Movistar → TP-Link → TUF) con puerto fijo en `tailscaled`; ICE con un único candidato en `100.75.89.61` (`BRIDGE_BIND_IP`); `tsPath` en `stats` y aviso de DERP en la UI. Verificar `tailscale ping domi` directo desde un celular en datos móviles | PENDIENTE | | CA-04.11, CA de ruta directa de TS-06 |
-| T-26 | TS-00 | Decidir cómo correr el puente en el host Windows (A: WSL2 `mirrored`, B: nativo, C: arranque dual). Validar broadcast de descubrimiento, UDP entrante y firewall; si el broadcast no cruza, agregar host por IP manual a FS-02. Se hace junto con T-01. | PENDIENTE | | |
+| T-26 | TS-00 | Decidir cómo correr el puente en el host Windows (A: WSL2 `mirrored`, B: nativo, C: arranque dual). Validar broadcast de descubrimiento, UDP entrante y firewall; si el broadcast no cruza, agregar host por IP manual a FS-02. Se hace junto con T-01. | HECHO | 2026-11-19 | Opción B: puente nativo con MSYS2. WSL no está instalado y Docker agregaría NAT entre la tailnet y el puente |
 
 ## Trazabilidad de criterios de aceptación
 
@@ -76,3 +76,4 @@ Estados: `PENDIENTE`, `EN CURSO`, `HECHO`, `BLOQUEADO`.
 | 2026-11-19 | Se crean las specs de v0.1.0 (FS-01..FS-06, TS-00..TS-07). Decisión de arquitectura: React/TS + puente C++ con `chiaki-lib` + WebRTC, desplegado con docker-compose. |
 | 2026-11-19 | Se adopta el **perfil Tailscale** como acceso principal: la web se despliega en un PC Windows de casa (ASUS TUF F15) y los clientes entran por la tailnet. Se agregan T-25 y T-26. La v0.2.0 (PSN) pasa a ser opcional. Se descarta usar un servidor fuera de la LAN del PS5. |
 | 2026-11-19 | Verificación de red en el host (`domi`, TUF F15): Tailscale `100.75.89.61` / `domi.tailbd1455.ts.net`. El PS5 `PS5-315` está en `192.168.1.2` (Movistar) y el host en `192.168.0.150` (TP-Link): doble NAT, el broadcast no llega y el unicast sí (1 ms). `tailscale netcheck`: NAT fácil, UPnP en el TP-Link, DERP más cercano Miami a 87,7 ms. Se corrige la topología en las specs, el host por IP manual entra en v0.1.0 (FS-02 R4) y se agrega T-27 (ruta directa, sin DERP). Los certificados HTTPS de Tailscale aún no están activados. |
+| 2026-11-19 | **Spike T-01 superado** (puente nativo en el host, Chrome en el mismo host por la IP de Tailscale): despertar → lista en 8,8–9,2 s; primer frame 4,1–4,7 s después de "Conectar"; 1280×720 a 60 fps, H.264 `4d4028` (Main 4.0) aceptado sin transcodificar; 0 frames perdidos; decodificación 0,4 ms; jitter buffer ~8 ms (objetivo 11 ms); cruceta enviada por el DataChannel `input` y aplicada en el PS5. Dos correcciones salieron del spike: crear el peer fuera del hilo de Takion (antes se perdían ~59 frames) y separar el `msid` del audio (antes el jitter buffer crecía hasta 78 ms por lip-sync). Pendiente: medir desde la tablet por Tailscale, el signo de los ejes con un mando real y la latencia de extremo a extremo con cámara. Windows creó reglas de **bloqueo** del firewall para `chiaki-web-bridge.exe`; hay que reemplazarlas con permisos de administrador. |

@@ -73,6 +73,12 @@ Es el único proceso que habla con el PS5. Reutiliza `chiaki-lib` tal cual, sin 
 | `BRIDGE_BIND_IP` | (vacío = todas) | IP a la que se enlazan los sockets ICE. En el perfil Tailscale, la IP de Tailscale del host |
 | `BRIDGE_MANUAL_HOSTS` | (vacío) | IPs de consolas a sondear por unicast (9302/UDP) además del broadcast, separadas por comas |
 | `BRIDGE_LOG_LEVEL` | `info` | Pasa a la máscara de `ChiakiLog` |
+| `BRIDGE_SIGNAL_BIND` | `127.0.0.1` | Interfaz del WebSocket; solo el proxy (nginx o `tailscale serve`) llega a él |
+| `BRIDGE_TAILSCALE_BIN` | (autodetección) | Ruta de la CLI de Tailscale para `tsPath` |
+
+**Importar desde el escritorio:** `chiaki-web-bridge --import-desktop` lee las consolas registradas por chiaki-ng de escritorio (en Windows, `HKCU\Software\Chiaki\Chiaki\registered_hosts` y `manual_hosts`) y las escribe en `hosts.json`, sin mostrar las claves. Sirve para el spike T-01 y para no repetir el registro.
+
+**Host Windows nativo (T-26, opción B):** se compila con MSYS2 UCRT64 (`web/bridge/build-msys2.sh`) y se ejecuta con `web/bridge/run-windows.ps1`, que toma la IP de Tailscale y fija `BRIDGE_BIND_IP`/`BRIDGE_ANNOUNCE_IP`. El directorio de datos por defecto en Windows es `%LOCALAPPDATA%\chiaki-web\data`, fuera del repositorio. libdatachannel no está empaquetado en MSYS2: se obtiene por `FetchContent` (v0.24.6) con `USE_SYSTEM_SRTP=ON`.
 
 ## Contratos
 

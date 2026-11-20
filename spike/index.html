@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL -->
+<!-- T-01 feasibility spike: PS5 video in a browser through chiaki-web-bridge over WebRTC. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>chiaki web · spike T-01</title>
+<style>
+  body { font: 14px system-ui, sans-serif; margin: 0; background: #111; color: #ddd; }
+  header { padding: 8px 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: #1b1b1b; }
+  button { font: inherit; padding: 4px 10px; }
+  #video { width: 100%; max-height: calc(100vh - 160px); background: #000; display: block; }
+  pre { margin: 0; padding: 8px 12px; font-size: 12px; white-space: pre-wrap; max-height: 110px; overflow: auto; }
+  #stats { position: fixed; top: 52px; right: 8px; background: #000a; padding: 6px 8px; font: 12px ui-monospace, monospace; white-space: pre; }
+  .derp { color: #ff8a65; }
+</style>
+</head>
+<body>
+<header>
+  <strong>Spike T-01</strong>
+  <span id="host">sin consola</span>
+  <button id="wake" disabled>Despertar</button>
+  <button id="start" disabled>Conectar</button>
+  <button id="stop" disabled>Detener</button>
+  <button id="sleep" disabled>Detener y reposo</button>
+  <button id="fs">Pantalla completa</button>
+  <span id="pad">mando: —</span>
+</header>
+<video id="video" autoplay playsinline muted></video>
+<audio id="audio" autoplay></audio>
+<div id="stats"></div>
+<pre id="log"></pre>
+<script>
+const $ = (id) => document.getElementById(id);
+const log = (...a) => { const l = $('log'); l.textContent = `${new Date().toLocaleTimeString()} ${a.join(' ')}\n` + l.textContent; };
+const wsUrl = (location.protocol === 'https:' ? 'wss://' : 'ws://') + (location.port === '8080' ? location.hostname + ':8090' : location.host) + '/signal';
+let ws, pc, inputDc, controlDc, host, seq = 0, t0, firstFrame;
+
+function send(m) { ws && ws.readyState === 1 && ws.send(JSON.stringify(m)); }
+
+function connectWs() {
+  ws = new WebSocket(wsUrl);
+  ws.onopen = () => log('ws abierto', wsUrl);
+  ws.onclose = () => { log('ws cerrado; reintento en 2 s'); setTimeout(connectWs, 2000); };
+  ws.onmessage = async (e) => {
+    const m = JSON.parse(e.data);
+    switch (m.type) {
+      case 'hello': log('puente', m.version); break;
+      case 'hosts.updated': {
+        host = m.hosts.find((h) => h.registered) || m.hosts[0];
+        $('host').textContent = host ? `${host.nickname} ${host.address} · ${host.state}${host.registered ? '' : ' (sin registrar)'}` : 'sin consola';
+        $('wake').disabled = !(host && host.registered && host.state === 'standby');
+        $('start').disabled = !(host && host.registered && host.state === 'ready') || !!pc;
+        break;
+      }
+      case 'sdp.offer': await onOffer(m.sdp); break;
+      case 'ice.candidate': if (pc && m.candidate) await pc.addIceCandidate({ candidate: m.candidate, sdpMid: m.mid }).catch((err) => log('ice', err)); break;
+      case 'session.state': log('sesión:', m.state); if (m.state === 'ended') teardown(); break;
+      case 'session.ended': log('fin:', m.reasonText); break;
+      case 'session.pin_request': { const pin = prompt(m.incorrect ? 'PIN incorrecto. PIN de inicio de sesión:' : 'PIN de inicio de sesión de la PS5:'); if (pin) send({ type: 'session.pin', pin }); break; }
+      case 'error': log('error', m.code, m.message); break;
+      default: log('←', m.type);
+    }
+  };
+}
+
+async function onOffer(sdp) {
+  log('oferta recibida; ' + (sdp.match(/profile-level-id=([0-9a-f]+)/i) || [])[0]);
+  pc = new RTCPeerConnection({ iceServers: [] });
+  pc.onicecandidate = (e) => e.candidate && send({ type: 'ice.candidate', candidate: e.candidate.candidate, mid: e.candidate.sdpMid });
+  pc.onconnectionstatechange = () => log('webrtc:', pc.connectionState);
+  pc.ontrack = (e) => {
+    if (e.track.kind === 'video') {
+      if ('jitterBufferTarget' in e.receiver) e.receiver.jitterBufferTarget = 0;
+      if ('playoutDelayHint' in e.receiver) e.receiver.playoutDelayHint = 0;
+      $('video').srcObject = e.streams[0] || new MediaStream([e.track]);
+    } else if (e.track.kind === 'audio') {
+      if ('playoutDelayHint' in e.receiver) e.receiver.playoutDelayHint = 0;
+      $('audio').srcObject = new MediaStream([e.track]);
+    }
+  };
+  pc.ondatachannel = (e) => {
+    if (e.channel.label === 'input') { inputDc = e.channel; inputDc.binaryType = 'arraybuffer'; }
+    if (e.channel.label === 'control') {
+      controlDc = e.channel;
+      controlDc.onmessage = (ev) => { const m = JSON.parse(ev.data); if (m.type === 'stats') showStats(m); else if (m.type === 'rumble') rumble(m); else log('control', ev.data); };
+    }
+  };
+  await pc.setRemoteDescription({ type: 'offer', sdp });
+  const answer = await pc.createAnswer();
+  await pc.setLocalDescription(answer);
+  send({ type: 'sdp.answer', sdp: answer.sdp });
+  $('video').onplaying = () => { if (!firstFrame) { firstFrame = performance.now(); log(`primer frame a ${(firstFrame - t0).toFixed(0)} ms de pulsar Conectar`); } };
+}
+
+let prevRv = null;
+// Per-window deltas (lifetime averages hide trends). Exposed as window.spikeStats for the driver.
+async function showStats(s) {
+  let rv = {}, pair = {};
+  if (pc) (await pc.getStats()).forEach((r) => {
+    if (r.type === 'inbound-rtp' && r.kind === 'video') rv = r;
+    if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') pair = r;
+  });
+  const d = (k) => (rv[k] ?? 0) - ((prevRv && prevRv[k]) ?? 0);
+  const emitted = d('jitterBufferEmittedCount'), decoded = d('framesDecoded');
+  const jb = emitted ? (d('jitterBufferDelay') / emitted * 1000) : NaN;
+  const jbTarget = emitted ? (d('jitterBufferTargetDelay') / emitted * 1000) : NaN;
+  const proc = decoded ? (d('totalProcessingDelay') / decoded * 1000) : NaN;
+  const dec = decoded ? (d('totalDecodeTime') / decoded * 1000) : NaN;
+  const iceRtt = pair.currentRoundTripTime != null ? pair.currentRoundTripTime * 1000 : NaN;
+  prevRv = rv;
+  const path = s.tsPath === 'direct' ? 'directa' : s.tsPath === 'local' ? 'local (mismo PC)' : s.tsPath;
+  window.spikeStats = { ...s, jbMs: jb, jbTargetMs: jbTarget, procMs: proc, decMs: dec, iceRttMs: iceRtt,
+    decFps: rv.framesPerSecond, freezes: rv.freezeCount, packetsLost: rv.packetsLost, nacks: rv.nackCount, plis: rv.pliCount, decoder: rv.decoderImplementation };
+  const f = (v) => Number.isFinite(v) ? v.toFixed(1) : '?';
+  $('stats').innerHTML = `${s.width}x${s.height} · ${s.fps} fps (dec ${rv.framesPerSecond ?? '?'})\n${s.bitrateKbps} kbps · perdidos ${s.framesLost} · rtp perdidos ${rv.packetsLost ?? '?'}\n` +
+    `ICE RTT ${f(iceRtt)} ms · jitter buf ${f(jb)} ms (obj ${f(jbTarget)}) · proc ${f(proc)} ms · dec ${f(dec)} ms\n` +
+    `<span class="${String(s.tsPath).startsWith('derp') ? 'derp' : ''}">ruta: ${path} ${s.remoteAddress ?? ''}</span>\ncódec: ${rv.decoderImplementation ?? '?'} · freezes ${rv.freezeCount ?? '?'}`;
+}
+
+function rumble(m) {
+  const gp = [...navigator.getGamepads()].find(Boolean);
+  gp && gp.vibrationActuator && gp.vibrationActuator.playEffect('dual-rumble', { duration: 200, strongMagnitude: m.left / 255, weakMagnitude: m.right / 255 }).catch(() => {});
+}
+
+// Standard Gamepad mapping -> ChiakiControllerButton bits (TS-05).
+const BTN = [1 << 0, 1 << 1, 1 << 2, 1 << 3, 1 << 8, 1 << 9, 0, 0, 1 << 13, 1 << 12, 1 << 10, 1 << 11, 1 << 6, 1 << 7, 1 << 4, 1 << 5, 1 << 15, 1 << 14];
+const axis = (v) => { const dz = 0.08; const a = Math.abs(v) < dz ? 0 : v; return Math.max(-32768, Math.min(32767, Math.round(a * 32767))); };
+let lastSent = '';
+function pollPad() {
+  const gp = [...navigator.getGamepads()].find(Boolean);
+  $('pad').textContent = 'mando: ' + (gp ? gp.id.slice(0, 40) : '— (pulsa un botón)');
+  if (gp && inputDc && inputDc.readyState === 'open') {
+    let buttons = 0;
+    gp.buttons.forEach((b, i) => { if (b.pressed && BTN[i]) buttons |= BTN[i]; });
+    const buf = new ArrayBuffer(56), v = new DataView(buf);
+    v.setUint8(0, 1); v.setUint16(2, seq & 0xffff, true); v.setUint32(4, buttons >>> 0, true);
+    v.setUint8(8, Math.round((gp.buttons[6]?.value || 0) * 255)); v.setUint8(9, Math.round((gp.buttons[7]?.value || 0) * 255));
+    v.setInt16(10, axis(gp.axes[0] || 0), true); v.setInt16(12, axis(gp.axes[1] || 0), true);
+    v.setInt16(14, axis(gp.axes[2] || 0), true); v.setInt16(16, axis(gp.axes[3] || 0), true);
+    v.setInt8(44, -1); v.setInt8(50, -1);
+    const key = new Uint8Array(buf, 4).join(',');
+    // Full state every frame while it changes, plus a 10 Hz keepalive.
+    if (key !== lastSent || seq % 6 === 0) { inputDc.send(buf); lastSent = key; }
+    seq++;
+  }
+  requestAnimationFrame(pollPad);
+}
+
+function teardown() {
+  if (pc) pc.close();
+  pc = inputDc = controlDc = null; firstFrame = null;
+  $('video').srcObject = null;
+  $('stop').disabled = $('sleep').disabled = true;
+}
+
+$('wake').onclick = () => { send({ type: 'hosts.wake', hostId: host.id }); log('despertando…'); };
+$('start').onclick = () => { t0 = performance.now(); send({ type: 'session.start', hostId: host.id }); $('start').disabled = true; $('stop').disabled = $('sleep').disabled = false; $('audio').play().catch(() => {}); };
+$('stop').onclick = () => send({ type: 'session.stop', sleep: false });
+$('sleep').onclick = () => send({ type: 'session.stop', sleep: true });
+$('fs').onclick = () => $('video').requestFullscreen();
+connectWs();
+requestAnimationFrame(pollPad);
+</script>
+</body>
+</html>
