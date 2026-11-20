@@ -25,7 +25,7 @@ Este documento define cómo viajan el control, el media y el input entre el nave
 
 ## Diseño de la sesión WebRTC
 
-- Una `rtc::PeerConnection` por sesión de stream. Los candidatos ICE salen del rango `BRIDGE_RTC_PORT_MIN..MAX`, con la IP de `BRIDGE_ANNOUNCE_IP`. En LAN no hace falta STUN ni TURN; TURN llega en [TS-09](../../v0.2.0/technical/TS-09-holepunch-y-turn.md).
+- Una `rtc::PeerConnection` por sesión de stream. Los candidatos ICE salen del rango `BRIDGE_RTC_PORT_MIN..MAX`, con la IP de `BRIDGE_ANNOUNCE_IP`. En el perfil Tailscale el puente ofrece **un único candidato `host`** en la IP de Tailscale (`rtc::Configuration::bindAddress = BRIDGE_BIND_IP`, sin `iceServers` y sin candidatos de otras interfaces como Ethernet, Wi-Fi o ZeroTier), para que el media no tome otra ruta ni pierda tiempo en comprobaciones de ICE. No hace falta STUN ni TURN: el NAT traversal lo hace Tailscale; TURN llega en [TS-09](../../v0.2.0/technical/TS-09-holepunch-y-turn.md).
 - **Track de video** (`sendonly`):
   - H.264 con `packetization-mode=1` y `H264RtpPacketizer` en modo separador `StartSequence` (Annex-B).
   - Reloj RTP de 90 kHz. El timestamp sale del reloj monotónico al recibir el frame.
@@ -90,7 +90,7 @@ El puente decodifica el mensaje, rellena un `ChiakiControllerState` (partiendo d
 | N→P | `keyboard.set_text` / `.accept` / `.reject` | `text?` | `chiaki_session_keyboard_*` |
 | P→N | `keyboard.open` / `.text` / `.close` | `text?` | `CHIAKI_EVENT_KEYBOARD_*` |
 | P→N | `rumble` | `left`, `right` (0..255) | `CHIAKI_EVENT_RUMBLE` (`ChiakiRumbleEvent`) |
-| P→N | `stats` | `bitrateKbps`, `framesLost`, `fps` (cada 1 s) | contadores del puente |
+| P→N | `stats` | `bitrateKbps`, `framesLost`, `fps` (cada 1 s), `tsPath` (`direct` \| `derp:<región>` \| `unknown`, cada 5 s) | contadores del puente; `tsPath` sale de `tailscale status --json` ([TS-06](TS-06-despliegue-docker-compose.md#ruta-directa-evitar-derp)) |
 
 ## Código de chiaki-ng que se reutiliza
 

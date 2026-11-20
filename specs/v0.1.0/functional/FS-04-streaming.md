@@ -42,6 +42,7 @@ Jugador.
 - **R1:** una sola sesión de stream a la vez. Un segundo intento mientras hay una activa muestra "Ya hay una sesión activa".
 - **R2:** la resolución, los FPS y el bitrate salen de Ajustes (FS-06).
 - **R3:** el overlay de estadísticas se muestra y oculta con PS + Options mantenidos, o con la tecla `F2`.
+- **R4:** el overlay muestra la ruta de Tailscale ("Ruta: directa" o "Ruta: relé DERP (<región>)"). Si es DERP, aparece un aviso visible aunque el overlay esté oculto: "Conexión por relé: más latencia. Revisa la ruta directa de Tailscale".
 
 ## Criterios de aceptación
 
@@ -53,7 +54,8 @@ Jugador.
 - **CA-04.6** Dada una sesión activa, cuando el jugador elige "Salir y apagar la consola", entonces el PS5 pasa a reposo.
 - **CA-04.7** Dada una sesión activa, cuando se cierra la pestaña, entonces el puente libera la sesión y otra conexión es posible en menos de 10 s.
 - **CA-04.8** Dado que el PS5 abre su teclado, cuando el jugador escribe "hola" y acepta, entonces el texto aparece en el campo del PS5.
-- **CA-04.9** Dada una sesión activa, entonces el overlay muestra FPS, frames perdidos, bitrate, RTT y latencia estimada.
+- **CA-04.9** Dada una sesión activa, entonces el overlay muestra FPS, frames perdidos, bitrate, RTT, latencia estimada y la ruta de Tailscale.
+- **CA-04.11** Dada una sesión cuyo túnel pasa por DERP, entonces el aviso de R4 aparece en menos de 10 s.
 - **CA-04.10** Dada una sesión activa en Edge y en Safari, entonces CA-04.1 y CA-04.2 también se cumplen.
 
 ## Fuera de alcance

@@ -174,18 +174,34 @@ Es el perfil de referencia para uso personal: el host está en casa, en la LAN d
 - **HTTPS:** se usa el nombre MagicDNS del host, `<host>.<tailnet>.ts.net`, con certificado válido emitido por Tailscale. Hay dos formas:
   - `tailscale cert <host>.<tailnet>.ts.net`, que genera `fullchain.pem` y `privkey.pem` para montarlos en `./certs`.
   - `tailscale serve --https=443 http://127.0.0.1:8080`: Tailscale termina el TLS y el servicio `web` publica solo HTTP en `127.0.0.1:8080`.
-- **WebRTC:** `BRIDGE_ANNOUNCE_IP` es la IP de Tailscale del host (`100.x.y.z`, se obtiene con `tailscale ip -4`). El rango UDP `50000–50100` solo tiene que estar permitido en el firewall del host para la interfaz de Tailscale. No se abre nada en el router y no se necesita TURN.
+- **Host de referencia:** TUF F15 `domi`, IP de Tailscale `100.75.89.61`, nombre `domi.tailbd1455.ts.net`. La URL de los clientes es `https://domi.tailbd1455.ts.net`; una petición a `http(s)://100.75.89.61` se redirige (301) a ese nombre, porque con la IP no hay certificado válido ni contexto seguro y la Gamepad API no funciona. Hay que activar **HTTPS Certificates** en la consola de administración de Tailscale (hoy `CertDomains` está vacío).
+- **WebRTC:** `BRIDGE_ANNOUNCE_IP` es la IP de Tailscale del host (`100.75.89.61`, se obtiene con `tailscale ip -4`). El puente enlaza sus sockets ICE **solo** a esa IP (`BRIDGE_BIND_IP`), así que el único candidato que ve el navegador va por el túnel, también cuando el cliente está en casa. El rango UDP `50000–50100` solo tiene que estar permitido en el firewall del host para la interfaz de Tailscale. No se abre nada en el router y no se necesita TURN.
 - **Acceso:** solo los dispositivos de la tailnet alcanzan la web. `auth_basic` pasa a ser **opcional** (FS-01 R4), y se recomienda una ACL de Tailscale que limite el acceso a los dispositivos propios.
 - **Disponibilidad:** si el host tiene encendido programado, la web solo está disponible dentro de ese horario.
 
 `.env` para este perfil:
 
 ```
-BRIDGE_ANNOUNCE_IP=100.x.y.z
+BRIDGE_ANNOUNCE_IP=100.75.89.61
+BRIDGE_BIND_IP=100.75.89.61
+BRIDGE_MANUAL_HOSTS=192.168.1.2
 BRIDGE_RTC_PORT_MIN=50000
 BRIDGE_RTC_PORT_MAX=50100
 WEB_TLS_MODE=tailscale-serve   # o: certs
 ```
+
+#### Ruta directa (evitar DERP)
+
+El objetivo de latencia (±15 ms respecto del cliente de escritorio) solo se cumple con un túnel **directo**. El DERP más cercano a casa es Miami (87,7 ms medido el 2026-11-19), así que por DERP la sesión funciona pero suma del orden de 90–180 ms de RTT. Datos medidos en el host con `tailscale netcheck`: UDP disponible, NAT con `MappingVariesByDestIP: false`, port mapping por UPnP del TP-Link, sin IPv6, y **doble NAT** (TP-Link `192.168.0.1` detrás del Movistar `192.168.1.1`).
+
+Requisitos, en orden de prioridad (detalle en [arch_spine §5b](../../../arch_spine.md#5b-ruta-directa-de-tailscale-latencia)):
+
+1. Quitar el doble NAT (TP-Link en modo AP o Movistar en bridge), **o** fijar el puerto de `tailscaled` en `41641/UDP` y reenviarlo en los dos routers hasta `192.168.0.150`.
+2. En el host, solo Ethernet durante el juego; ZeroTier sin rutas solapadas; sin ahorro de energía en la NIC.
+3. En los clientes, sin exit node ni otra VPN.
+4. El puente consulta `tailscale status --json` (LocalAPI) cada 5 s durante la sesión, busca el peer cuya IP de Tailscale coincide con el candidato remoto seleccionado por ICE y publica `tsPath: "direct" | "derp:<región>"` en `stats` (TS-03). Si es DERP, la UI muestra un aviso persistente (FS-04 R4).
+
+Criterio de aceptación de la ruta directa: con el cliente en datos móviles, `tailscale ping domi` responde `via <ip>:<puerto>` (no `via DERP`) en menos de 10 intentos, y el overlay muestra "Ruta: directa" durante una sesión de 10 minutos.
 
 **Host Windows:** este perfil es independiente del sistema operativo. Las opciones para correr el puente en Windows (WSL2 `mirrored`, nativo o arranque dual) están en [TS-00](TS-00-viabilidad.md#decisión-de-host).
 

@@ -39,6 +39,8 @@ Jugador.
 - **R1:** el descubrimiento lo hace el puente. El navegador nunca envía paquetes al PS5.
 - **R2:** "Despertar" solo está disponible para consolas registradas, porque usa la clave de registro.
 - **R3:** en v0.1.0 solo se listan PS5.
+- **R4:** el jugador puede agregar una consola por IP ("Agregar por IP"). El puente la sondea por unicast (9302/UDP) con el mismo intervalo que el descubrimiento y la guarda en `hosts.json`. Es obligatorio en el despliegue de referencia, donde el PS5 (`192.168.1.2`) está en otra subred que el host y el broadcast no llega.
+- **R5:** el despertar usa unicast a la IP de la consola, nunca broadcast, para que funcione entre subredes. Requiere en el PS5 "Mantener conexión a internet" y "Permitir encender la PS5 desde la red" en modo de reposo; si la consola no responde al sondeo en reposo, A1 lo indica.
 
 ## Criterios de aceptación
 
@@ -47,8 +49,9 @@ Jugador.
 - **CA-02.3** Dado un PS5 registrado en reposo, cuando el jugador pulsa "Despertar", entonces la consola enciende y su estado pasa a "Lista" en menos de 60 s.
 - **CA-02.4** Dado un PS5 registrado, cuando el jugador pulsa "Olvidar" y confirma, entonces desaparece de las registradas y su clave se borra del puente.
 - **CA-02.5** Dada una red sin consolas, entonces se muestra el mensaje de A1.
+- **CA-02.6** Dado un PS5 en otra subred alcanzable por unicast, cuando el jugador agrega su IP, entonces la consola aparece con su estado real en menos de 5 s y sigue listada tras reiniciar el puente.
+- **CA-02.7** Dado el PS5 registrado en reposo en `192.168.1.2` (otra subred que el host), cuando el jugador pulsa "Despertar" desde una tablet conectada por Tailscale fuera de casa, entonces la consola enciende y pasa a "Lista" en menos de 60 s.
 
 ## Fuera de alcance
 
 - PS4.
-- Agregar una consola por IP manual: queda para una versión futura.

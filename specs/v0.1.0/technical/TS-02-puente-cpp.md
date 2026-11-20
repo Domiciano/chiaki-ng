@@ -70,6 +70,8 @@ Es el único proceso que habla con el PS5. Reutiliza `chiaki-lib` tal cual, sin 
 | `BRIDGE_DATA_DIR` | `/data` | `hosts.json`, `settings.json` |
 | `BRIDGE_RTC_PORT_MIN` / `_MAX` | `50000` / `50100` | Rango UDP de WebRTC |
 | `BRIDGE_ANNOUNCE_IP` | (auto) | IP que se anuncia en los candidatos ICE |
+| `BRIDGE_BIND_IP` | (vacío = todas) | IP a la que se enlazan los sockets ICE. En el perfil Tailscale, la IP de Tailscale del host |
+| `BRIDGE_MANUAL_HOSTS` | (vacío) | IPs de consolas a sondear por unicast (9302/UDP) además del broadcast, separadas por comas |
 | `BRIDGE_LOG_LEVEL` | `info` | Pasa a la máscara de `ChiakiLog` |
 
 ## Contratos

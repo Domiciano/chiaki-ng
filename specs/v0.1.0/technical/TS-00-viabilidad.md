@@ -45,7 +45,7 @@ Descartado también: reescribir el protocolo en Node/TypeScript. Habría que rei
 
 ## Decisión de host
 
-El host de referencia es un **PC con Windows** en la LAN del PS5 (ASUS TUF Gaming F15), conectado por cable al router donde está la consola. Funciona con encendido programado (hiberna de noche y despierta con una tarea programada), y los clientes acceden por Tailscale ([TS-01](TS-01-arquitectura.md), [TS-06](TS-06-despliegue-docker-compose.md#perfil-tailscale-recomendado)). Se descartó usar un servidor fuera de la LAN del PS5, porque el puente necesita estar en la misma red que la consola.
+El host de referencia es un **PC con Windows** en casa (ASUS TUF Gaming F15, `domi`, Tailscale `100.75.89.61`), por cable al TP-Link `192.168.0.0/24`, que está detrás del router Movistar donde está la consola (`192.168.1.2`). Verificado el 2026-11-19: el PS5 responde por unicast a 9302/UDP (1 ms) y 9295/TCP está abierto, pero no responde al broadcast desde la subred del TUF. Funciona con encendido programado (hiberna de noche y despierta con una tarea programada), y los clientes acceden por Tailscale ([TS-01](TS-01-arquitectura.md), [TS-06](TS-06-despliegue-docker-compose.md#perfil-tailscale-recomendado)). Se descartó usar un servidor fuera de la LAN del PS5, porque el puente necesita estar en la misma red que la consola.
 
 Las specs de despliegue asumen `network_mode: host`, que en Linux da acceso directo al broadcast y a los puertos UDP. En Windows hay tres opciones, que se evalúan en el spike (T-01) y en la tarea T-26:
 
@@ -55,7 +55,7 @@ Las specs de despliegue asumen `network_mode: host`, que en Linux da acceso dire
 | **B · Puente nativo en Windows** (MSYS2 o MSVC, como el build de escritorio de `scripts/deploy-windows-msys2.sh`), con nginx fuera o dentro de Docker | Acceso directo a la red del host, sin capas de virtualización. | Se pierde el despliegue de un solo `docker compose up`. Hay que empaquetar el puente como servicio de Windows. |
 | **C · Arranque dual con Linux** | Es el entorno de referencia de las specs. | Fricción de uso: no se puede usar Windows al mismo tiempo. |
 
-Si el broadcast no cruza (opción A), el puente admite agregar la consola por **IP manual**. Eso hay que incluirlo en FS-02 si se elige A.
+Como el broadcast no cruza el TP-Link en ninguna de las tres opciones, el puente admite agregar la consola por **IP manual**, ya incluido en FS-02 (R4).
 
 ## Matriz de navegadores
 

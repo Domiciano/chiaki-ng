@@ -52,11 +52,12 @@
 
 Con el perfil Tailscale, el puente siempre habla con el PS5 por LAN. El acceso remoto no depende de PSN ni del hole punching de Sony, y por eso la v0.2.0 (remoto vía PSN) pasa a ser opcional ([ROADMAP](../../ROADMAP.md)). El detalle de despliegue está en [TS-06](TS-06-despliegue-docker-compose.md#perfil-tailscale-recomendado).
 
-**Host de referencia:** un PC con Windows en la LAN del PS5 (ASUS TUF Gaming F15), por cable al router donde está la consola y con encendido programado. Las opciones para correr el puente en Windows están en [TS-00](TS-00-viabilidad.md#decisión-de-host).
+**Host de referencia:** un PC con Windows en casa (ASUS TUF Gaming F15, `domi`, Tailscale `100.75.89.61`), por cable al TP-Link `192.168.0.0/24`, que cuelga del router Movistar donde está el PS5 (`192.168.1.2`). Llega al PS5 por unicast, pero no por broadcast. Tiene encendido programado. Las opciones para correr el puente en Windows están en [TS-00](TS-00-viabilidad.md#decisión-de-host).
 
 **Restricciones:**
 
-- El puente debe estar en la **misma LAN que el PS5**, porque el descubrimiento es por broadcast UDP. Por eso usa `network_mode: host`.
+- El puente debe estar en la **red de casa**, con ruta unicast al PS5 (TCP 9295, UDP 9295–9297 y 9302). Si además está en la misma subred, el descubrimiento por broadcast funciona; si no (caso actual), se usa el host manual por IP (FS-02). Por eso usa `network_mode: host`.
+- El media entre el navegador y el puente va **siempre por el túnel de Tailscale y en ruta directa** (no DERP); ver [TS-06](TS-06-despliegue-docker-compose.md#ruta-directa-evitar-derp).
 - Una sola sesión de stream a la vez. Es de uso personal: no hay escalado.
 - El estado persistente (consolas registradas y, desde v0.2.0, los tokens PSN) vive **solo en el puente**, en un volumen. El navegador no guarda secretos.
 
