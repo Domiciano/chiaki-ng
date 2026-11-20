@@ -83,8 +83,23 @@ void WebRtcPeer::Start()
 
 	// ---- video: H.264, profile from the console's SPS ----
 	rtc::Description::Video vdesc("video", rtc::Description::Direction::SendOnly);
-	vdesc.addH264Codec(VIDEO_PT, "profile-level-id=" + options.h264_profile_level_id
-		+ ";packetization-mode=1;level-asymmetry-allowed=1");
+	// The console sends Main/High, but Safari only negotiates Constrained High (640c) and
+	// Constrained Baseline (42e0) and rejects the whole video m-line otherwise. Offer the
+	// console's profile first plus those two at the same level; the decoders handle the
+	// stream either way. The answer's first payload type decides (SetRemoteAnswer).
+	const std::string &plid = options.h264_profile_level_id;
+	const std::string level = plid.size() == 6 ? plid.substr(4) : "1f";
+	int pt = VIDEO_PT;
+	for(const std::string &p : {plid, "640c" + level, "42e0" + level})
+	{
+		bool dup = false;
+		for(const auto &[other_pt, other] : video_pts)
+			dup = dup || other == p;
+		if(dup)
+			continue;
+		vdesc.addH264Codec(pt, "profile-level-id=" + p + ";packetization-mode=1;level-asymmetry-allowed=1");
+		video_pts.emplace_back(pt++, p);
+	}
 	vdesc.addSSRC(video_ssrc, cname, "chiaki", "video");
 	video = pc->addTrack(vdesc);
 	video_cfg = std::make_shared<rtc::RtpPacketizationConfig>(video_ssrc, cname, VIDEO_PT, rtc::H264RtpPacketizer::ClockRate);
@@ -146,8 +161,28 @@ void WebRtcPeer::Start()
 
 void WebRtcPeer::SetRemoteAnswer(const std::string &sdp)
 {
-	if(pc && !closed)
-		pc->setRemoteDescription(rtc::Description(sdp, rtc::Description::Type::Answer));
+	if(!pc || closed)
+		return;
+	// Send with the first video payload type the browser accepted ("m=video <port> <proto> <pt> ...").
+	std::istringstream lines(sdp);
+	std::string line;
+	while(std::getline(lines, line))
+	{
+		if(line.rfind("m=video ", 0) != 0)
+			continue;
+		std::istringstream f(line);
+		std::string m, port, proto;
+		int pt = -1;
+		f >> m >> port >> proto >> pt;
+		for(const auto &[offered, profile] : video_pts)
+			if(offered == pt && port != "0")
+			{
+				video_cfg->payloadType = static_cast<uint8_t>(pt);
+				negotiated_profile = profile;
+			}
+		break;
+	}
+	pc->setRemoteDescription(rtc::Description(sdp, rtc::Description::Type::Answer));
 }
 
 void WebRtcPeer::AddRemoteCandidate(const std::string &candidate, const std::string &mid)

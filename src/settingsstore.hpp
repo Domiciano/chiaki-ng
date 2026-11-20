@@ -5,6 +5,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <map>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -25,18 +26,28 @@ nlohmann::json SettingsToJson(const StreamSettings &s);
 // Returns an error message if the payload is invalid (CA-06.3).
 std::optional<std::string> SettingsFromJson(const nlohmann::json &j, StreamSettings &out);
 
+// Defaults plus optional per-console overrides, keyed by host id. settings.json:
+//   { "resolution": ..., "fps": ..., "bitrateKbps": ..., "hosts": { "<hostId>": { ... } } }
 class SettingsStore
 {
 public:
 	explicit SettingsStore(std::string path);
 	bool Load();
-	StreamSettings Get() const;
+	StreamSettings Get() const; // defaults
 	bool Set(const StreamSettings &s);
+	// Effective settings for a console: its own if it has them, else the defaults.
+	StreamSettings Get(const std::string &host_id) const;
+	bool HasHost(const std::string &host_id) const;
+	bool SetHost(const std::string &host_id, const StreamSettings &s);
+	bool ClearHost(const std::string &host_id);
 
 private:
 	std::string path;
 	mutable std::mutex mutex;
 	StreamSettings settings;
+	std::map<std::string, StreamSettings> hosts;
+
+	bool Save(); // caller holds mutex
 };
 
 } // namespace bridge

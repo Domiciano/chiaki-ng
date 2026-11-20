@@ -187,8 +187,13 @@ void StreamSession::End(const std::string &reason, const std::string &text)
 void StreamSession::OnRemoteAnswer(const std::string &sdp)
 {
 	std::lock_guard<std::mutex> lock(peer_mutex);
-	if(peer)
-		peer->SetRemoteAnswer(sdp);
+	if(!peer)
+		return;
+	peer->SetRemoteAnswer(sdp);
+	if(peer->NegotiatedProfile().empty())
+		CHIAKI_LOGW(log, "Browser rejected the H.264 video track (no offered profile accepted)");
+	else
+		CHIAKI_LOGI(log, "Browser accepted H.264 profile-level-id=%s", peer->NegotiatedProfile().c_str());
 }
 
 void StreamSession::OnRemoteCandidate(const std::string &candidate, const std::string &mid)

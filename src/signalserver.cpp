@@ -309,6 +309,7 @@ void SignalServer::OnMessage(const Ws &ws, const std::string &text)
 			StopSession(false);
 		if(!hosts.Remove(id))
 			return Error(ws, req, "not_found", "Consola no encontrada.");
+		settings.ClearHost(id);
 		Reply(ws, req, {{"type", "hosts.forgotten"}, {"hostId", id}});
 		PushHosts();
 	}
@@ -348,17 +349,39 @@ void SignalServer::OnMessage(const Ws &ws, const std::string &text)
 		if(!ok)
 			return Error(ws, req, "regist_busy", "Ya hay un registro en curso o no se pudo iniciar.");
 	}
-	else if(type == "settings.get")
+	else if(type == "settings.get" || type == "settings.set" || type == "settings.reset")
 	{
-		Reply(ws, req, {{"type", "settings"}, {"settings", SettingsToJson(settings.Get())}});
-	}
-	else if(type == "settings.set")
-	{
-		StreamSettings s = settings.Get();
-		if(auto err = SettingsFromJson(req.value("settings", json::object()), s))
-			return Error(ws, req, "bad_settings", *err);
-		settings.Set(s);
-		Reply(ws, req, {{"type", "settings"}, {"settings", SettingsToJson(s)}});
+		// Without hostId: the defaults. With hostId: that console's effective settings
+		// (`custom` says whether it has its own or follows the defaults).
+		const std::string host_id = req.value("hostId", std::string());
+		if(!host_id.empty() && !hosts.Find(host_id))
+			return Error(ws, req, "not_found", "Consola no encontrada.");
+		if(type == "settings.set")
+		{
+			StreamSettings s = host_id.empty() ? settings.Get() : settings.Get(host_id);
+			if(auto err = SettingsFromJson(req.value("settings", json::object()), s))
+				return Error(ws, req, "bad_settings", *err);
+			if(host_id.empty())
+				settings.Set(s);
+			else
+				settings.SetHost(host_id, s);
+		}
+		else if(type == "settings.reset")
+		{
+			if(host_id.empty())
+				return Error(ws, req, "bad_request", "settings.reset requiere hostId.");
+			settings.ClearHost(host_id);
+		}
+		json reply = {{"type", "settings"}};
+		if(host_id.empty())
+			reply["settings"] = SettingsToJson(settings.Get());
+		else
+		{
+			reply["settings"] = SettingsToJson(settings.Get(host_id));
+			reply["hostId"] = host_id;
+			reply["custom"] = settings.HasHost(host_id);
+		}
+		Reply(ws, req, reply);
 	}
 	else if(type == "session.start")
 	{
@@ -422,7 +445,7 @@ void SignalServer::StartSession(const Ws &ws, const json &req)
 	session = std::make_unique<StreamSession>(log, po, &tailscale, ev);
 	session_owner = ws;
 	std::string error;
-	if(!session->Start(*h, address, settings.Get(), &error))
+	if(!session->Start(*h, address, settings.Get(req.value("hostId", std::string())), &error))
 	{
 		session.reset();
 		session_owner.reset();

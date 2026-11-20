@@ -22,4 +22,7 @@ $env:BRIDGE_MANUAL_HOSTS = $ManualHosts
 $env:BRIDGE_LOG_LEVEL = $LogLevel
 $env:PATH = "C:\msys64\ucrt64\bin;$env:PATH"  # MSYS2 runtime DLLs (OpenSSL, json-c, ...)
 
+# The bridge logs to stderr; under 'Stop', Windows PowerShell 5.1 turns redirected native stderr
+# (start-windows.ps1 uses *> bridge.log) into a terminating NativeCommandError and kills the bridge.
+$ErrorActionPreference = 'Continue'
 & "$PSScriptRoot\build\chiaki-web-bridge.exe"
