@@ -50,6 +50,7 @@ add_library(chiaki-web-bridge-core STATIC
 	src/hex.cpp
 	src/hoststore.cpp
 	src/settingsstore.cpp
+	src/usagestore.cpp
 	src/inputcodec.cpp
 	src/discoveryservice.cpp
 	src/registservice.cpp

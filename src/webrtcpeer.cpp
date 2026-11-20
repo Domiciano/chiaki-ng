@@ -9,8 +9,6 @@ namespace bridge {
 
 static constexpr int VIDEO_PT = 96;
 static constexpr int AUDIO_PT = 111;
-// Tailscale MTU is 1280: IP(40) + UDP(8) + SRTP(10) + RTP(12) + FU-A(2) fit with margin (TS-03).
-static constexpr size_t MAX_FRAGMENT = 1100;
 
 WebRtcPeer::WebRtcPeer(PeerOptions options, PeerCallbacks callbacks)
 	: options(std::move(options)), callbacks(std::move(callbacks))
@@ -103,7 +101,7 @@ void WebRtcPeer::Start()
 	vdesc.addSSRC(video_ssrc, cname, "chiaki", "video");
 	video = pc->addTrack(vdesc);
 	video_cfg = std::make_shared<rtc::RtpPacketizationConfig>(video_ssrc, cname, VIDEO_PT, rtc::H264RtpPacketizer::ClockRate);
-	auto vpack = std::make_shared<rtc::H264RtpPacketizer>(rtc::NalUnit::Separator::StartSequence, video_cfg, MAX_FRAGMENT);
+	auto vpack = std::make_shared<rtc::H264RtpPacketizer>(rtc::NalUnit::Separator::StartSequence, video_cfg, kMaxRtpFragment);
 	vpack->addToChain(std::make_shared<rtc::RtcpSrReporter>(video_cfg));
 	vpack->addToChain(std::make_shared<rtc::RtcpNackResponder>());
 	vpack->addToChain(std::make_shared<rtc::PliHandler>([this]() {

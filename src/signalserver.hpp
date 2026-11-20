@@ -6,6 +6,7 @@
 #include "hoststore.hpp"
 #include "registservice.hpp"
 #include "settingsstore.hpp"
+#include "usagestore.hpp"
 #include "streamsession.hpp"
 #include "tailscale.hpp"
 
@@ -46,6 +47,7 @@ private:
 	ChiakiLog *log;
 	HostStore hosts;
 	SettingsStore settings;
+	UsageStore usage;
 	Tailscale tailscale;
 	DiscoveryService discovery;
 	RegistService regist;
@@ -65,6 +67,8 @@ private:
 	std::unique_ptr<StreamSession> session;
 	Ws session_owner;
 	uint64_t session_generation = 0;
+	std::string session_host_id;
+	std::chrono::system_clock::time_point session_started_at;
 
 	void Post(std::function<void()> task);
 	void WorkerLoop();

@@ -211,6 +211,7 @@ void StreamSession::SetLoginPin(const std::string &pin)
 
 void StreamSession::HandleInput(const uint8_t *data, size_t size)
 {
+	wire_up += size + kDataPacketOverhead;
 	auto msg = DecodeInputV1(data, size);
 	if(!msg)
 	{
@@ -264,6 +265,7 @@ void StreamSession::StatsLoop()
 			{"fps", df},
 			{"bitrateKbps", db * 8 / 1000},
 			{"framesLost", stat_frames_lost.load()},
+			{"sessionBytes", wire_down.load() + wire_up.load()},
 			{"width", profile.width},
 			{"height", profile.height},
 		};
@@ -327,6 +329,7 @@ bool StreamSession::VideoCb(uint8_t *buf, size_t size, int32_t frames_lost, bool
 	p->SendVideo(frame.data(), frame.size());
 	self->stat_frames++;
 	self->stat_bytes += frame.size();
+	self->wire_down += frame.size() + (frame.size() + kMaxRtpFragment - 1) / kMaxRtpFragment * kMediaPacketOverhead;
 	return true;
 }
 
@@ -349,7 +352,11 @@ void StreamSession::AudioFrameCb(uint8_t *buf, size_t size, void *user)
 		p = self->peer.get();
 	}
 	if(p)
+	{
 		p->SendAudio(buf, size, self->audio_frame_size);
+		if(p->MediaOpen()) // SendAudio drops frames until the peer is up
+			self->wire_down += size + kMediaPacketOverhead;
+	}
 }
 
 void StreamSession::EventCb(ChiakiEvent *event, void *user)
