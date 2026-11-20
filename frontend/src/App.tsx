@@ -5,6 +5,8 @@ import HostsView from './views/HostsView';
 import RegisterView from './views/RegisterView';
 import StreamView from './views/StreamView';
 import SettingsView from './views/SettingsView';
+import AddHostView from './views/AddHostView';
+import HostSettingsView from './views/HostSettingsView';
 import AboutView from './views/AboutView';
 
 export default function App() {
@@ -17,6 +19,7 @@ export default function App() {
           <span className="brand">chiaki web</span>
           <nav>
             <NavLink to="/" end>Consolas</NavLink>
+            <NavLink to="/add">Agregar</NavLink>
             <NavLink to="/settings">Ajustes</NavLink>
             <NavLink to="/about">Acerca de</NavLink>
           </nav>
@@ -28,6 +31,8 @@ export default function App() {
       <main className={streaming ? '' : 'content'}>
         <Routes>
           <Route path="/" element={<HostsView />} />
+          <Route path="/add" element={<AddHostView />} />
+          <Route path="/hosts/:hostId/settings" element={<HostSettingsView />} />
           <Route path="/register" element={<RegisterView />} />
           <Route path="/stream/:hostId" element={<StreamView />} />
           <Route path="/settings" element={<SettingsView />} />

@@ -8,13 +8,14 @@ export interface HostCardProps {
   host: Host;
   busy: string | null;
   onConnect: () => void;
+  onSettings: () => void;
   onWake: () => void;
   onRegister: () => void;
   onForget: () => void;
   onRemove: () => void;
 }
 
-export default function HostCard({ host, busy, onConnect, onWake, onRegister, onForget, onRemove }: HostCardProps) {
+export default function HostCard({ host, busy, onConnect, onSettings, onWake, onRegister, onForget, onRemove }: HostCardProps) {
   const [confirmForget, setConfirmForget] = useState(false);
   return (
     <article className="card host">
@@ -41,6 +42,9 @@ export default function HostCard({ host, busy, onConnect, onWake, onRegister, on
                 Despertar
               </button>
             )}
+            <button disabled={!!busy} onClick={onSettings}>
+              Ajustes
+            </button>
             {confirmForget ? (
               <>
                 <button className="danger" onClick={() => { setConfirmForget(false); onForget(); }}>

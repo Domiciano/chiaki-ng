@@ -27,6 +27,7 @@ export default function StatsOverlay({ bridge, client }: { bridge: BridgeStats |
       </div>
       <div>Latencia estimada {f(client?.latencyMs, 0)} ms</div>
       <div className={path.relay ? 'warn' : ''}>Ruta: {path.label}</div>
+      {path.relay && <div className="warn">Conexión por relé: más latencia. Revisa la ruta directa de Tailscale.</div>}
     </div>
   );
 }

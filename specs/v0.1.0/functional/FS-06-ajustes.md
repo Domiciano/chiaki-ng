@@ -16,12 +16,19 @@ Jugador.
 
 - Como jugador, quiero elegir la resolución, los FPS y el bitrate, para ajustar la calidad a mi red.
 - Como jugador, quiero ajustar la zona muerta de los sticks.
+- Como jugador, quiero que cada consola tenga su propia calidad (por ejemplo, mi PS5 siempre a 1080p), sin tocar la de las demás.
 
 ## Flujo principal
 
 1. El jugador abre Ajustes.
 2. Cambia los valores y pulsa "Guardar". La UI confirma "Ajustes guardados".
 3. La siguiente sesión usa esos valores.
+
+## Flujo por consola
+
+1. En Consolas, el jugador pulsa "Ajustes" en la tarjeta de una consola registrada.
+2. Elige "Usar los ajustes por defecto" (la página muestra cuáles son) o "Ajustes propios para esta consola" con resolución, FPS y bitrate.
+3. Pulsa "Guardar". Las sesiones con esa consola usan sus ajustes propios; las demás siguen con los de Ajustes, que pasan a ser los valores por defecto.
 
 ## Ajustes de v0.1.0
 
@@ -36,7 +43,8 @@ Jugador.
 ## Reglas
 
 - **R1:** los ajustes de stream se guardan en el puente (`settings.json`). La zona muerta y la preferencia del overlay son del navegador y van en `localStorage`.
-- **R2:** cambiar un ajuste durante una sesión no la afecta: aplica en la siguiente. El PS5 fija el bitrate al iniciar la sesión ([TS-03](../technical/TS-03-webrtc-y-senalizacion.md)).
+- **R2:** cambiar un ajuste durante una sesión no la afecta: aplica en la siguiente. El PS5 fija la resolución, los FPS y el bitrate al iniciar la sesión ([TS-03](../technical/TS-03-webrtc-y-senalizacion.md)).
+- **R3:** los ajustes de stream (resolución, FPS, bitrate) pueden ser **por consola**. Una consola sin ajustes propios usa los valores por defecto. Volver a "Usar los ajustes por defecto" borra los propios, y olvidar la consola también. La zona muerta y el overlay siguen siendo del navegador, comunes a todas las consolas.
 
 ## Criterios de aceptación
 
@@ -44,8 +52,9 @@ Jugador.
 - **CA-06.2** Dados unos ajustes guardados, cuando se reinicia el contenedor del puente, entonces se conservan.
 - **CA-06.3** Dado un bitrate manual fuera de rango, entonces el formulario lo rechaza.
 - **CA-06.4** Dada una zona muerta de 0,20, entonces los movimientos del stick menores que ese radio no mueven nada en el PS5.
+- **CA-06.5** Dados unos valores por defecto de 720p y una consola con ajustes propios de 1080p, cuando se conecta a esa consola, entonces el overlay muestra 1920×1080; y una consola sin ajustes propios sigue en 1280×720.
+- **CA-06.6** Dada una consola con ajustes propios, cuando el jugador elige "Usar los ajustes por defecto" o la olvida, entonces sus ajustes propios desaparecen de `settings.json`.
 
 ## Fuera de alcance
 
 - Códec (llega con HEVC en v0.3.0).
-- Perfiles de ajustes por consola.

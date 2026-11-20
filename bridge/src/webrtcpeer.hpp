@@ -11,6 +11,8 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace bridge {
 
@@ -53,6 +55,8 @@ public:
 	void SendControl(const std::string &json);
 
 	bool MediaOpen() const { return video_open.load(); }
+	// profile-level-id the browser accepted, after SetRemoteAnswer; empty if it rejected the video.
+	const std::string &NegotiatedProfile() const { return negotiated_profile; }
 	std::optional<std::chrono::milliseconds> Rtt();
 	// Address of the remote ICE candidate in use (the client's Tailscale IP).
 	std::optional<std::string> RemoteAddress();
@@ -67,6 +71,8 @@ private:
 	std::atomic<bool> video_open{false}, audio_open{false}, closed{false};
 	std::chrono::steady_clock::time_point t0;
 	uint32_t audio_ts = 0;
+	std::vector<std::pair<int, std::string>> video_pts; // offered H.264 payload type -> profile-level-id
+	std::string negotiated_profile;                     // empty if the browser rejected the video
 	std::mutex send_mutex;
 
 	std::string RewriteCandidate(const std::string &candidate) const;

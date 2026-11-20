@@ -31,8 +31,11 @@ export type ClientMessage =
   | { type: 'hosts.wake'; hostId: string }
   | { type: 'hosts.forget'; hostId: string }
   | { type: 'regist.start'; address: string; pin: string; psnAccountId: string }
-  | { type: 'settings.get' }
-  | { type: 'settings.set'; settings: Partial<StreamSettings> }
+  /** Without hostId: the defaults. With hostId: that console's effective settings. */
+  | { type: 'settings.get'; hostId?: string }
+  | { type: 'settings.set'; hostId?: string; settings: Partial<StreamSettings> }
+  /** The console goes back to following the defaults. */
+  | { type: 'settings.reset'; hostId: string }
   | { type: 'session.start'; hostId: string }
   | { type: 'sdp.answer'; sdp: string }
   | { type: 'ice.candidate'; candidate: string; mid: string }
@@ -48,7 +51,8 @@ export type ServerMessage =
   | { type: 'hosts.wake_sent'; hostId: string }
   | { type: 'hosts.forgotten'; hostId: string }
   | { type: 'regist.result'; ok: boolean; hostId?: string; error?: string }
-  | { type: 'settings'; settings: StreamSettings }
+  /** `custom` (only with hostId): the console has its own settings instead of the defaults. */
+  | { type: 'settings'; settings: StreamSettings; hostId?: string; custom?: boolean }
   | { type: 'session.started'; hostId: string }
   | { type: 'sdp.offer'; sdp: string }
   | { type: 'ice.candidate'; candidate: string; mid: string }

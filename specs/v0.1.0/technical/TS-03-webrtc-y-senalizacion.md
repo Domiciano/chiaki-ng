@@ -33,7 +33,7 @@ Este documento define cómo viajan el control, el media y el input entre el nave
   - Tamaño máximo de paquete RTP de unos 1200 bytes, para caber en la MTU de 1280 del perfil Tailscale ([TS-06](TS-06-despliegue-docker-compose.md#perfil-tailscale-recomendado)).
   - Un PLI o FIR del navegador llama a `chiaki_session_request_idr`. Para no saturar, se limita a uno cada 500 ms.
 - **Track de audio** (`sendonly`): Opus a 48 kHz, 2 canales, con `OpusRtpPacketizer` y reloj de 48 kHz. Va en un **`msid` distinto** al del video (`chiaki-audio`): si comparten stream, el navegador sincroniza labios y retrasa el video para alinearlo con el audio. Medido en el spike T-01: con el mismo stream el objetivo del jitter buffer subía de 35 a 78 ms; separado queda estable en ~11 ms. En el navegador el audio se reproduce en un `<audio>` propio.
-- **Momento de la oferta:** el puente crea la oferta al recibir el primer SPS del PS5, para anunciar su `profile-level-id` real (el PS5-315 emite `4d4028`, Main 4.0, aceptado por Chrome). El `PeerConnection` se crea en un hilo propio, **nunca en el callback de video** de `chiaki-lib`, que es el hilo de recepción de Takion: bloquearlo pierde paquetes del PS5 (en el spike, ~1 s de frames corruptos).
+- **Momento de la oferta:** el puente crea la oferta al recibir el primer SPS del PS5, para anunciar su `profile-level-id` real (el PS5-315 emite `4d4028`, Main 4.0, aceptado por Chrome). Safari solo negocia Constrained Baseline (`42e0xx`) y Constrained High (`640cxx`) y, si no encuentra ninguno, rechaza la línea `m=video` entera (puerto 0). Por eso la oferta lleva tres payload types: el perfil del PS5 primero, luego `640c` y `42e0` con el mismo nivel, todos con `level-asymmetry-allowed=1`. El puente envía con el primer payload type de la respuesta. Los decodificadores aceptan el flujo Main con cualquiera de las tres etiquetas (verificado en Safari de iOS con `640c28`). El `PeerConnection` se crea en un hilo propio, **nunca en el callback de video** de `chiaki-lib`, que es el hilo de recepción de Takion: bloquearlo pierde paquetes del PS5 (en el spike, ~1 s de frames corruptos).
 - **Transceiver de audio N→P**: se negocia `inactive` desde v0.1.0 y queda reservado para el micrófono ([TS-11](../../v0.3.0/technical/TS-11-microfono-webrtc.md)), para poder activarlo sin renegociar el SDP.
 - **DataChannel `input`**: `ordered=false`, `maxRetransmits=0`, binario.
 - **DataChannel `control`**: fiable y ordenado, JSON.
@@ -55,7 +55,10 @@ Formato común: `{ "type": "...", "id": "<opcional, correlación>", ...payload }
 | N→P | `hosts.forget` | `hostId` |
 | N→P | `hosts.add` / `hosts.remove` | `address` (IPv4): agrega o quita una consola por IP (FS-02 R4); responde `hosts.added` / `hosts.removed` |
 | P→N | `hello` | `version` (al conectar) |
-| N→P | `settings.get` / `settings.set` | `settings` (ver [FS-06](../functional/FS-06-ajustes.md)) |
+| N→P | `settings.get` | `hostId?`. Sin `hostId`: los valores por defecto. Con `hostId`: los efectivos de esa consola ([FS-06](../functional/FS-06-ajustes.md) R3) |
+| N→P | `settings.set` | `hostId?`, `settings` (parcial). Sin `hostId` cambia los valores por defecto; con `hostId`, los propios de la consola |
+| N→P | `settings.reset` | `hostId`: la consola vuelve a usar los valores por defecto |
+| P→N | `settings` | `settings: { resolution, fps, bitrateKbps }`; con `hostId`, además `hostId` y `custom: bool` (si tiene ajustes propios). `settings.json` guarda los valores por defecto en la raíz y los propios en `hosts: { <hostId>: {...} }` |
 | N→P | `session.start` | `hostId` |
 | P→N | `sdp.offer` | `sdp` |
 | N→P | `sdp.answer` | `sdp` |
@@ -103,7 +106,8 @@ El puente decodifica el mensaje, rellena un `ChiakiControllerState` (partiendo d
 ## Riesgos
 
 - Algunos navegadores esperan SPS/PPS antes de cada IDR. Si el PS5 no los repite, el puente los cachea del primer IDR y los antepone a los siguientes.
-- La negociación de `profile-level-id` puede fallar si el PS5 emite un perfil High que el decodificador del navegador no acepta en WebRTC. Se valida en el spike.
+- La negociación de `profile-level-id` puede fallar si el PS5 emite un perfil High que el decodificador del navegador no acepta en WebRTC. Se valida en el spike. Mitigado con la oferta de tres perfiles (D8).
+- **WebKit (Safari, y todos los navegadores de iOS) y ICE:** sin permiso de captura, WebKit solo reúne candidatos en la interfaz de la ruta por defecto (la Wi-Fi o los datos), ocultos tras un nombre mDNS, y nunca en la interfaz de Tailscale, así que no alcanza el único candidato del puente. El frontend pide acceso al micrófono una vez (y cierra la pista enseguida) antes de crear el `RTCPeerConnection`. Con el permiso, WebKit reúne candidatos en todas las interfaces con IPs reales. Sin él, el stream solo funciona si el navegador está en la misma LAN que el puente.
 
 ## Pruebas
 

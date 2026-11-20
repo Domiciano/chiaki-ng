@@ -7,7 +7,9 @@ import StatsOverlay, { describePath } from '../components/StatsOverlay';
 import { ExitDialog, KeyboardDialog, PinDialog } from '../components/Dialogs';
 import { GamepadPoller, type PadInfo } from '../input/GamepadPoller';
 import { StreamPeer, type ClientStats } from '../rtc/StreamPeer';
+import { unlockIceInterfaces } from '../rtc/iceUnlock';
 import { useSignal } from '../signal/context';
+import { Icon, type IconName } from '../components/Icons';
 import { SignalError } from '../signal/SignalClient';
 import { loadPrefs } from '../prefs';
 import type { BridgeStats, ControlIn, SessionState } from '../types/protocol';
@@ -15,6 +17,55 @@ import type { BridgeStats, ControlIn, SessionState } from '../types/protocol';
 export const WEBRTC_TIMEOUT_MS = 15000; // FS-04 A4
 
 type Phase = SessionState | 'starting' | 'failed';
+
+function ToolButton(props: { icon: IconName; label: string; onClick: () => void; active?: boolean; warn?: boolean; className?: string }) {
+  return (
+    <button
+      className={`tool-button${props.active ? ' active' : ''}${props.className ? ' ' + props.className : ''}`}
+      onClick={props.onClick}
+      title={props.label}
+      aria-label={props.label}
+      aria-pressed={props.active}
+    >
+      <span className="tool-icon">
+        <Icon name={props.icon} />
+        {props.warn && <span className="tool-badge" />}
+      </span>
+      <span className="tool-label">{props.label}</span>
+    </button>
+  );
+}
+
+// Element fullscreen: standard API, or the prefixed one on older iPadOS Safari. iPhone has neither.
+type WebkitDocument = Document & { webkitFullscreenEnabled?: boolean; webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
+type WebkitElement = HTMLElement & { webkitRequestFullscreen?: () => void };
+type WebkitVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
+
+function canElementFullscreen(): boolean {
+  const d = document as WebkitDocument;
+  return !!(d.fullscreenEnabled || d.webkitFullscreenEnabled);
+}
+
+function requestElementFullscreen(el: HTMLElement | null) {
+  if (!el) return;
+  if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  else (el as WebkitElement).webkitRequestFullscreen?.();
+}
+
+function exitElementFullscreen() {
+  const d = document as WebkitDocument;
+  if (d.exitFullscreen) d.exitFullscreen().catch(() => {});
+  else d.webkitExitFullscreen?.();
+}
+
+/** Opened from the home screen (manifest display: fullscreen/standalone): already without browser UI. */
+function isStandaloneApp(): boolean {
+  return (
+    window.matchMedia('(display-mode: fullscreen)').matches ||
+    window.matchMedia('(display-mode: standalone)').matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+  );
+}
 
 export default function StreamView() {
   const { hostId = '' } = useParams();
@@ -37,6 +88,7 @@ export default function StreamView() {
   const [exitOpen, setExitOpen] = useState(false);
   const [pad, setPad] = useState<PadInfo | null>(null);
   const [needsTap, setNeedsTap] = useState(false); // only when the browser blocks audio autoplay
+  const [fsHelpOpen, setFsHelpOpen] = useState(false);
 
   const stop = useCallback(
     (sleep: boolean) => {
@@ -113,6 +165,9 @@ export default function StreamView() {
       }),
     ];
 
+    // Ask for the WebKit ICE unlock now, in parallel with the console handshake, so the
+    // permission prompt does not eat into the WebRTC timeout once the offer arrives.
+    void unlockIceInterfaces();
     signal.request({ type: 'session.start', hostId }).then(() => {
       started = true;
     }).catch((e) => {
@@ -163,7 +218,22 @@ export default function StreamView() {
   const play = () => {
     setNeedsTap(false);
     audioRef.current?.play().catch(() => {});
-    rootRef.current?.requestFullscreen?.().catch(() => {});
+    if (canElementFullscreen()) requestElementFullscreen(rootRef.current);
+  };
+
+  const fullscreen = () => {
+    audioRef.current?.play().catch(() => {});
+    if (canElementFullscreen()) {
+      if (document.fullscreenElement || (document as WebkitDocument).webkitFullscreenElement) exitElementFullscreen();
+      else requestElementFullscreen(rootRef.current);
+    } else {
+      setFsHelpOpen(true); // iPhone: no element fullscreen, offer the home-screen app or the native player
+    }
+  };
+
+  const nativeVideoFullscreen = () => {
+    setFsHelpOpen(false);
+    (videoRef.current as WebkitVideo | null)?.webkitEnterFullscreen?.();
   };
 
   const path = describePath(bridgeStats?.tsPath);
@@ -171,28 +241,49 @@ export default function StreamView() {
 
   return (
     <div className="stream" ref={rootRef}>
-      <video ref={videoRef} className="stream-video" autoPlay playsInline muted />
-      <audio ref={audioRef} autoPlay />
+      <div className="stream-stage">
+        <video ref={videoRef} className="stream-video" autoPlay playsInline muted />
+        <audio ref={audioRef} autoPlay />
 
-      {showStats && !over && <StatsOverlay bridge={bridgeStats} client={clientStats} />}
-      {path.relay && !over && <div className="relay-warning">Conexión por relé: más latencia. Revisa la ruta directa de Tailscale.</div>}
+        {showStats && !over && <StatsOverlay bridge={bridgeStats} client={clientStats} />}
 
-      <div className="stream-toolbar">
-        <button onClick={() => peerRef.current?.sendControl({ type: 'home' })} title="Botón PS">
-          PS
-        </button>
-        <button onClick={() => setShowStats((v) => !v)}>Estadísticas</button>
-        <button onClick={play}>Pantalla completa</button>
-        <button onClick={() => setExitOpen(true)}>Salir</button>
-        <span className="muted">{pad ? `Mando: ${pad.id.slice(0, 32)}${pad.standard ? '' : ' (mapeo no estándar)'}` : 'Sin mando: usa el teclado o pulsa un botón del mando'}</span>
+        {(phase === 'starting' || phase === 'connecting') && <div className="stream-status">Conectando con la consola…</div>}
+        {phase === 'streaming' && needsTap && (
+          <button className="tap-to-play" onClick={play}>
+            Jugar
+          </button>
+        )}
       </div>
 
-      {(phase === 'starting' || phase === 'connecting') && <div className="stream-status">Conectando con la consola…</div>}
-      {phase === 'streaming' && needsTap && (
-        <button className="tap-to-play" onClick={play}>
-          Jugar
-        </button>
-      )}
+      {/* Below the video in portrait, a column on the left in landscape: never over the image. */}
+      <nav className="stream-toolbar" aria-label="Controles del stream">
+        <ToolButton icon="home" label="PS" onClick={() => peerRef.current?.sendControl({ type: 'home' })} />
+        <ToolButton
+          icon="stats"
+          label={path.relay && !over ? 'Estadísticas (conexión por relé)' : 'Estadísticas'}
+          active={showStats}
+          warn={path.relay && !over}
+          onClick={() => setShowStats((v) => !v)}
+        />
+        {!isStandaloneApp() && <ToolButton icon="fullscreen" label="Pantalla completa" onClick={fullscreen} />}
+        <ToolButton icon="disconnect" label="Desconectar" onClick={() => stop(false)} />
+        <ToolButton
+          icon="sleep"
+          label="Suspender PS5"
+          className="sleep-button"
+          onClick={() => {
+            if (window.confirm('¿Salir y poner la PS5 en reposo?')) stop(true);
+          }}
+        />
+        <span
+          className={`pad-indicator ${pad ? 'ok' : 'muted'}`}
+          title={pad ? `Mando: ${pad.id.slice(0, 48)}${pad.standard ? '' : ' (mapeo no estándar)'}` : 'Sin mando: usa el teclado o pulsa un botón del mando'}
+          role="status"
+        >
+          <Icon name="gamepad" />
+          <span className="tool-label">{pad ? 'Mando' : 'Sin mando'}</span>
+        </span>
+      </nav>
 
       {over && (
         <div className="modal-backdrop">
@@ -234,6 +325,27 @@ export default function StreamView() {
             setKeyboard(null);
           }}
         />
+      )}
+      {fsHelpOpen && !over && (
+        <div className="modal-backdrop">
+          <div className="modal">
+            <h3>Pantalla completa en iPhone</h3>
+            <p>
+              Safari en iPhone no deja poner la página en pantalla completa. Para jugar sin las barras de Safari, abre chiaki
+              como app: botón <b>Compartir</b> → <b>Añadir a pantalla de inicio</b>, y entra desde ese icono.
+            </p>
+            <p className="muted">
+              También puedes usar el reproductor de video de iOS: ocupa toda la pantalla, pero oculta los botones de esta
+              página (el mando sigue funcionando; sal deslizando hacia abajo).
+            </p>
+            <div className="actions vertical">
+              <button className="primary" onClick={() => setFsHelpOpen(false)}>
+                Entendido
+              </button>
+              <button onClick={nativeVideoFullscreen}>Usar el reproductor de video</button>
+            </div>
+          </div>
+        </div>
       )}
       {exitOpen && !over && <ExitDialog onStop={() => stop(false)} onSleep={() => stop(true)} onCancel={() => setExitOpen(false)} />}
     </div>

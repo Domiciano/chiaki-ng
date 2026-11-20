@@ -3,6 +3,7 @@
 
 import type { SignalClient } from '../signal/SignalClient';
 import type { ControlIn, ControlOut } from '../types/protocol';
+import { unlockIceInterfaces } from './iceUnlock';
 
 export interface ClientStats {
   fps: number | null;
@@ -50,6 +51,7 @@ export class StreamPeer {
 
   private async onOffer(sdp: string) {
     this.pc?.close();
+    await unlockIceInterfaces(); // WebKit: expose the Tailscale interface (see iceUnlock.ts)
     // No STUN/TURN: the bridge offers one host candidate on its Tailscale IP (TS-03).
     const pc = new RTCPeerConnection({ iceServers: [] });
     this.pc = pc;

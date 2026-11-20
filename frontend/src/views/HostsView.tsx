@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
-// Consolas (FS-02): live list, wake, connect, register, forget, add by IP.
+// Consolas (FS-02): live list, wake, connect, register, forget, per-console settings.
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import HostCard from '../components/HostCard';
 import { useHosts, useSignal } from '../signal/context';
 import { SignalError } from '../signal/SignalClient';
 import type { Host } from '../types/protocol';
-import { isIPv4 } from '../validation';
 
 export const WAKE_TIMEOUT_MS = 60000; // CA-02.3
 
@@ -17,7 +16,6 @@ export default function HostsView() {
   const navigate = useNavigate();
   const [busy, setBusy] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
-  const [address, setAddress] = useState('');
   const pendingConnect = useRef<Record<string, number>>({});
 
   const setHostBusy = (id: string, msg: string | null) =>
@@ -75,21 +73,6 @@ export default function HostsView() {
     }, WAKE_TIMEOUT_MS);
   };
 
-  const addByIp = async (e: FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    if (!isIPv4(address)) {
-      setError('Escribe una dirección IPv4, por ejemplo 192.168.1.2.');
-      return;
-    }
-    try {
-      await signal.request({ type: 'hosts.add', address: address.trim() });
-      setAddress('');
-    } catch (err) {
-      setError(err instanceof SignalError ? err.message : String(err));
-    }
-  };
-
   return (
     <section>
       <h2>Consolas</h2>
@@ -100,7 +83,7 @@ export default function HostsView() {
         <div className="card">
           <p>No se encontraron consolas en la red.</p>
           <ul className="muted">
-            <li>El puente y la PS5 deben estar en la red de casa; si están en subredes distintas, agrega la consola por IP.</li>
+            <li>El puente y la PS5 deben estar en la red de casa; si están en subredes distintas, agrégala por IP en la pestaña Agregar.</li>
             <li>En la PS5: Ajustes → Sistema → Uso a distancia activado.</li>
             <li>En reposo: "Mantener conexión a internet" y "Permitir encender la PS5 desde la red".</li>
           </ul>
@@ -113,6 +96,7 @@ export default function HostsView() {
               host={h}
               busy={busy[h.id] ?? null}
               onConnect={() => connect(h)}
+              onSettings={() => navigate(`/hosts/${h.id}/settings`)}
               onWake={() => void wake(h)}
               onRegister={() => navigate(`/register?address=${encodeURIComponent(h.address)}`)}
               onForget={() => void run(h, 'Olvidando…', () => signal.request({ type: 'hosts.forget', hostId: h.id }))}
@@ -121,11 +105,6 @@ export default function HostsView() {
           ))}
         </div>
       )}
-      <form className="card inline-form" onSubmit={addByIp}>
-        <label htmlFor="addr">Agregar consola por IP</label>
-        <input id="addr" inputMode="decimal" placeholder="192.168.1.2" value={address} onChange={(e) => setAddress(e.target.value)} />
-        <button type="submit">Agregar</button>
-      </form>
     </section>
   );
 }

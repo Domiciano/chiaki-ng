@@ -63,7 +63,10 @@ Los tipos de `types/protocol.ts` reflejan exactamente las tablas de [TS-03](TS-0
 ## Riesgos
 
 - Safari exige `playsinline` y un gesto del usuario para el audio.
-- La pantalla completa en iOS es limitada, aunque iOS no es un objetivo de v0.1.0.
+- La pantalla completa en iOS es limitada: en iPhone no existe la de un elemento (`requestFullscreen`), solo la del reproductor nativo (`webkitEnterFullscreen`), que oculta la barra de herramientas. La alternativa es la app web: `manifest.webmanifest` (`display: fullscreen`), `apple-touch-icon` y las meta etiquetas `apple-mobile-web-app-*` (barra de estado `black-translucent`). Con "Añadir a pantalla de inicio" se abre sin la interfaz de Safari, y la UI respeta `env(safe-area-inset-*)`.
+- En Safari/iOS el stream pide permiso de micrófono para que ICE use la interfaz de Tailscale ([TS-03](TS-03-webrtc-y-senalizacion.md), riesgos).
+- La barra de herramientas del stream va con iconos y nunca encima de la imagen: en vertical, en una fila bajo el video; en horizontal, en una columna a la izquierda. Botones: PS, Estadísticas (con un punto amarillo si la ruta es DERP), Pantalla completa (oculta en la app web), Desconectar, Suspender PS5 (con confirmación) e indicador de mando. El aviso de DERP va dentro de las estadísticas, no sobre el video.
+- Pestañas: Consolas, Agregar (consola por IP, FS-02 R4), Ajustes (valores por defecto, FS-06), Acerca de. Cada consola registrada tiene su página de ajustes (`/hosts/:hostId/settings`, FS-06 R3).
 
 ## Pruebas
 

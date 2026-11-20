@@ -170,6 +170,42 @@ static void TestSettings()
 	CHECK(dp.width == 1280 && dp.height == 720 && dp.max_fps == 60 && dp.bitrate > 0);
 }
 
+static void TestSettingsPerHost()
+{
+	auto dir = std::filesystem::temp_directory_path() / "chiaki-web-bridge-settings-test";
+	std::filesystem::remove_all(dir);
+	std::filesystem::create_directories(dir);
+	const std::string path = (dir / "settings.json").string();
+	{
+		SettingsStore st(path);
+		CHECK(st.Load());
+		StreamSettings def;
+		def.resolution = "540p";
+		CHECK(st.Set(def));
+		StreamSettings ps5 = def;
+		ps5.resolution = "1080p";
+		ps5.bitrate_kbps = 20000;
+		CHECK(st.SetHost("AABBCC", ps5));
+		CHECK(st.HasHost("AABBCC") && !st.HasHost("other"));
+		CHECK(st.Get("AABBCC").resolution == "1080p");
+		CHECK(st.Get("other").resolution == "540p"); // falls back to the defaults
+	}
+	{
+		SettingsStore st(path); // persisted
+		CHECK(st.Load());
+		CHECK(st.Get().resolution == "540p");
+		CHECK(st.Get("AABBCC").resolution == "1080p" && st.Get("AABBCC").bitrate_kbps == 20000);
+		CHECK(st.ClearHost("AABBCC"));
+		CHECK(!st.HasHost("AABBCC") && st.Get("AABBCC").resolution == "540p");
+	}
+	{
+		SettingsStore st(path);
+		CHECK(st.Load());
+		CHECK(!st.HasHost("AABBCC"));
+	}
+	std::filesystem::remove_all(dir);
+}
+
 static void TestH264()
 {
 	// AUD-less IDR access unit: SPS (High 4.2), PPS, IDR slice
@@ -243,6 +279,7 @@ int main()
 		{"hex_base64", TestHexBase64},
 		{"host_store", TestHostStore},
 		{"settings", TestSettings},
+		{"settings_per_host", TestSettingsPerHost},
 		{"h264", TestH264},
 		{"tailscale_path", TestTailscalePath},
 		{"qt_bytearray", TestQtByteArray},

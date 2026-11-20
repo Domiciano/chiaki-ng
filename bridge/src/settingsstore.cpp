@@ -77,7 +77,18 @@ bool SettingsStore::Load()
 	StreamSettings s;
 	if(SettingsFromJson(j, s))
 		return false;
+	std::map<std::string, StreamSettings> h;
+	if(j.contains("hosts") && j["hosts"].is_object())
+	{
+		for(const auto &[id, hj] : j["hosts"].items())
+		{
+			StreamSettings hs = s;
+			if(!SettingsFromJson(hj, hs))
+				h[id] = hs;
+		}
+	}
 	settings = s;
+	hosts = std::move(h);
 	return true;
 }
 
@@ -91,7 +102,48 @@ bool SettingsStore::Set(const StreamSettings &s)
 {
 	std::lock_guard<std::mutex> lock(mutex);
 	settings = s;
-	return WriteFileAtomic(path, SettingsToJson(s).dump(2) + "\n", false);
+	return Save();
+}
+
+StreamSettings SettingsStore::Get(const std::string &host_id) const
+{
+	std::lock_guard<std::mutex> lock(mutex);
+	auto it = hosts.find(host_id);
+	return it != hosts.end() ? it->second : settings;
+}
+
+bool SettingsStore::HasHost(const std::string &host_id) const
+{
+	std::lock_guard<std::mutex> lock(mutex);
+	return hosts.count(host_id) > 0;
+}
+
+bool SettingsStore::SetHost(const std::string &host_id, const StreamSettings &s)
+{
+	std::lock_guard<std::mutex> lock(mutex);
+	hosts[host_id] = s;
+	return Save();
+}
+
+bool SettingsStore::ClearHost(const std::string &host_id)
+{
+	std::lock_guard<std::mutex> lock(mutex);
+	if(!hosts.erase(host_id))
+		return true;
+	return Save();
+}
+
+bool SettingsStore::Save()
+{
+	nlohmann::json j = SettingsToJson(settings);
+	if(!hosts.empty())
+	{
+		nlohmann::json h = nlohmann::json::object();
+		for(const auto &[id, hs] : hosts)
+			h[id] = SettingsToJson(hs);
+		j["hosts"] = h;
+	}
+	return WriteFileAtomic(path, j.dump(2) + "\n", false);
 }
 
 } // namespace bridge

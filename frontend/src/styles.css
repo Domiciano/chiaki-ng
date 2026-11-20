@@ -19,7 +19,11 @@ code { font-size: 0.9em; }
 h2 { margin: 0 0 12px; }
 h3 { margin: 0; }
 
-.topbar { display: flex; align-items: center; gap: 16px; padding: 10px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.topbar { display: flex; align-items: center; gap: 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+/* Home-screen app (status bar black-translucent): content starts under the status bar/notch. */
+.topbar {
+  padding: calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 10px calc(16px + env(safe-area-inset-left));
+}
 .brand { font-weight: 700; }
 .topbar nav { display: flex; gap: 12px; flex: 1; }
 .topbar nav a { color: var(--muted); text-decoration: none; padding: 4px 2px; }
@@ -28,7 +32,7 @@ h3 { margin: 0; }
 .conn-open { color: var(--ok); }
 .conn-connecting { color: var(--warn); }
 .conn-closed { color: var(--err); }
-.content { max-width: 960px; margin: 0 auto; padding: 16px; }
+.content { max-width: 960px; margin: 0 auto; padding: 16px max(16px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
 
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-bottom: 12px; }
@@ -62,14 +66,36 @@ fieldset { border: 1px solid var(--line); border-radius: 8px; display: flex; fle
 
 /* ---- stream ---- */
 .app-stream { background: #000; }
-.stream { position: fixed; inset: 0; background: #000; display: flex; align-items: center; justify-content: center; }
+.stream { position: fixed; inset: 0; background: #000; display: flex; flex-direction: column; }
+/* iOS home-screen app with a translucent status bar: the layout viewport stops short of the
+   bottom edge (grey band). The large viewport unit covers the whole screen there. */
+@media (display-mode: standalone), (display-mode: fullscreen) { .stream { bottom: auto; height: 100lvh; } }
+.stream-stage { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; padding-top: env(safe-area-inset-top); }
 .stream-video { width: 100%; height: 100%; object-fit: contain; background: #000; }
-.stream-toolbar { position: absolute; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; opacity: 0.25; transition: opacity 0.2s; }
-.stream-toolbar:hover, .stream-toolbar:focus-within { opacity: 1; }
-.stream-toolbar button { background: #000a; padding: 4px 10px; min-height: 34px; }
-.stream-toolbar .muted { font-size: 12px; }
-.stats-overlay { position: absolute; top: 8px; right: 8px; background: #000b; padding: 8px 10px; border-radius: 8px; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; pointer-events: none; }
-.relay-warning { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: #3d2e00e6; color: #ffd36b; padding: 6px 12px; border-radius: 8px; font-size: 13px; }
+
+/* Portrait: a row under the video. */
+.stream-toolbar { display: flex; justify-content: center; align-items: stretch; gap: 4px; flex-wrap: wrap; padding: 6px max(6px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); background: #000; }
+.tool-button, .pad-indicator { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 56px; min-height: 52px; padding: 6px 8px; border-radius: 10px; color: #c9d1d9; }
+.tool-button { background: transparent; border: 1px solid transparent; }
+.tool-button:hover:not(:disabled), .tool-button:focus-visible { background: #ffffff14; border-color: transparent; }
+.tool-button:active { background: #ffffff26; }
+.tool-button.active { color: var(--accent); }
+.tool-button.sleep-button { color: #ff8a8a; }
+.pad-indicator.muted { opacity: 0.6; }
+.tool-icon { position: relative; display: flex; }
+.tool-badge { position: absolute; top: -2px; right: -4px; width: 9px; height: 9px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 2px #000; }
+.tool-label { font-size: 11px; line-height: 1.1; white-space: nowrap; }
+
+/* Landscape: a column on the left, icons only, outside the image. */
+@media (orientation: landscape) {
+  .stream { flex-direction: row; }
+  .stream-toolbar { order: -1; flex-direction: column; flex-wrap: nowrap; justify-content: center; overflow-y: auto; padding: calc(6px + env(safe-area-inset-top)) 4px calc(6px + env(safe-area-inset-bottom)) calc(4px + env(safe-area-inset-left)); }
+  .stream-stage { padding-top: 0; padding-right: env(safe-area-inset-right); }
+  .tool-button, .pad-indicator { min-width: 48px; min-height: 48px; padding: 6px; }
+  .tool-label { display: none; }
+}
+
+.stats-overlay { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); background: #000b; padding: 8px 10px; border-radius: 8px; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; pointer-events: none; }
 .stream-status { position: absolute; color: var(--muted); }
 .tap-to-play { position: absolute; font-size: 22px; padding: 16px 36px; background: var(--accent); border: 0; }
 
