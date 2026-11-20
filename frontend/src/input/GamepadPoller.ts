@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
+// Reads the controller every animation frame and sends the full state over the `input`
+// DataChannel when it changes, plus a 50 ms keep-alive (TS-05).
+
+import { ComboDetector, type ComboAction } from './combos';
+import { encodeInputV1, IDLE_STATE, statesEqual, type ControllerState } from './inputCodec';
+import { KeyboardFallback } from './keyboardFallback';
+import { DEFAULT_DEADZONE, mapGamepad } from './mapping';
+
+export const KEEPALIVE_MS = 50;
+
+export interface PadInfo {
+  id: string;
+  standard: boolean;
+}
+
+export interface PollerOptions {
+  send: (buf: ArrayBuffer) => void;
+  onCombo?: (a: ComboAction) => void;
+  onPadChange?: (pad: PadInfo | null) => void;
+  deadzone?: number;
+}
+
+export function pickGamepad(pads: ReadonlyArray<Gamepad | null>): Gamepad | null {
+  const list = pads.filter((p): p is Gamepad => !!p && p.connected);
+  return list.find((p) => p.mapping === 'standard') ?? list[0] ?? null;
+}
+
+export class GamepadPoller {
+  private raf = 0;
+  private seq = 0;
+  private last: ControllerState = IDLE_STATE;
+  private lastSent = 0;
+  private paused = false;
+  private combos = new ComboDetector();
+  private keyboard = new KeyboardFallback();
+  private detachKeyboard: (() => void) | null = null;
+  private padId: string | null = null;
+  deadzone: number;
+
+  constructor(private opts: PollerOptions) {
+    this.deadzone = opts.deadzone ?? DEFAULT_DEADZONE;
+  }
+
+  start() {
+    this.detachKeyboard = this.keyboard.attach();
+    document.addEventListener('visibilitychange', this.onVisibility);
+    this.raf = requestAnimationFrame(this.tick);
+  }
+
+  stop() {
+    cancelAnimationFrame(this.raf);
+    this.detachKeyboard?.();
+    document.removeEventListener('visibilitychange', this.onVisibility);
+    this.sendState(IDLE_STATE, performance.now());
+  }
+
+  private onVisibility = () => {
+    if (document.hidden) {
+      this.sendState(IDLE_STATE, performance.now()); // release everything once, then pause
+      this.paused = true;
+    } else {
+      this.paused = false;
+    }
+  };
+
+  private currentPad(): Gamepad | null {
+    return pickGamepad(navigator.getGamepads ? navigator.getGamepads() : []);
+  }
+
+  private tick = (now: number) => {
+    this.raf = requestAnimationFrame(this.tick);
+    const pad = this.currentPad();
+    const id = pad ? pad.id : null;
+    if (id !== this.padId) {
+      this.padId = id;
+      this.opts.onPadChange?.(pad ? { id: pad.id, standard: pad.mapping === 'standard' } : null);
+    }
+    if (this.paused) return;
+    const raw = pad ? mapGamepad(pad, this.deadzone) : this.keyboard.state();
+    const { state, action } = this.combos.process(raw, now);
+    if (action) this.opts.onCombo?.(action);
+    if (!statesEqual(state, this.last) || now - this.lastSent >= KEEPALIVE_MS) this.sendState(state, now);
+  };
+
+  private sendState(state: ControllerState, now: number) {
+    this.last = state;
+    this.lastSent = now;
+    this.opts.send(encodeInputV1(this.seq, state));
+    this.seq = (this.seq + 1) & 0xffff;
+  }
+
+  /** `rumble {left, right}` from the console (TS-05). No-op without the Vibration API. */
+  rumble(left: number, right: number) {
+    const pad = this.currentPad() as (Gamepad & { vibrationActuator?: { playEffect?: (t: string, p: object) => Promise<unknown> } }) | null;
+    pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: 100, strongMagnitude: left / 255, weakMagnitude: right / 255 })?.catch(() => {});
+  }
+}

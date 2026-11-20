@@ -203,6 +203,8 @@ Requisitos, en orden de prioridad (detalle en [arch_spine §5b](../../../arch_sp
 
 Criterio de aceptación de la ruta directa: con el cliente en datos móviles, `tailscale ping domi` responde `via <ip>:<puerto>` (no `via DERP`) en menos de 10 intentos, y el overlay muestra "Ruta: directa" durante una sesión de 10 minutos.
 
+**Host Windows nativo (opción B de T-26, la elegida):** sin Docker ni nginx. El puente corre como proceso nativo, y `web/serve/server.mjs` (Node, sin dependencias) sirve los estáticos con fallback de SPA, proxea `/signal`, expone `/health` y redirige con 301 cualquier otro `Host` (por ejemplo `http://100.75.89.61`) a `https://<PUBLIC_HOST>`. `tailscale serve --https=443 http://127.0.0.1:8080` termina el TLS. Todo se arranca con `web/start-windows.ps1`; la guía está en `web/README.md`.
+
 **Host Windows:** este perfil es independiente del sistema operativo. Las opciones para correr el puente en Windows (WSL2 `mirrored`, nativo o arranque dual) están en [TS-00](TS-00-viabilidad.md#decisión-de-host).
 
 ## Riesgos

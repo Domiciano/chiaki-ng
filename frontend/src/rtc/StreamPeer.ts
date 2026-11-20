@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
+// Browser side of the WebRTC session (TS-03, TS-04). The bridge offers; we answer.
+
+import type { SignalClient } from '../signal/SignalClient';
+import type { ControlIn, ControlOut } from '../types/protocol';
+
+export interface ClientStats {
+  fps: number | null;
+  framesDropped: number | null;
+  packetsLost: number | null;
+  jitterBufferMs: number | null;
+  processingMs: number | null;
+  decodeMs: number | null;
+  rttMs: number | null;
+  bitrateKbps: number | null;
+  width: number | null;
+  height: number | null;
+  decoder: string | null;
+  freezes: number | null;
+  /** Rough glass-to-glass estimate: half RTT + jitter buffer + decode/processing. */
+  latencyMs: number | null;
+}
+
+export interface StreamPeerEvents {
+  onVideo: (stream: MediaStream) => void;
+  onAudio: (stream: MediaStream) => void;
+  onControl: (msg: ControlIn) => void;
+  onInputOpen: () => void;
+  onConnectionState: (s: RTCPeerConnectionState) => void;
+}
+
+type ReceiverWithHints = RTCRtpReceiver & { jitterBufferTarget?: number | null; playoutDelayHint?: number };
+
+export class StreamPeer {
+  private pc: RTCPeerConnection | null = null;
+  private input: RTCDataChannel | null = null;
+  private control: RTCDataChannel | null = null;
+  private offs: Array<() => void> = [];
+  private prev: Record<string, number> | null = null;
+  private prevAt = 0;
+
+  constructor(private signal: SignalClient, private ev: StreamPeerEvents) {
+    this.offs.push(signal.on('sdp.offer', (m) => void this.onOffer(m.sdp)));
+    this.offs.push(
+      signal.on('ice.candidate', (m) => {
+        if (this.pc && m.candidate) this.pc.addIceCandidate({ candidate: m.candidate, sdpMid: m.mid }).catch(() => {});
+      }),
+    );
+  }
+
+  private async onOffer(sdp: string) {
+    this.pc?.close();
+    // No STUN/TURN: the bridge offers one host candidate on its Tailscale IP (TS-03).
+    const pc = new RTCPeerConnection({ iceServers: [] });
+    this.pc = pc;
+    pc.onicecandidate = (e) => {
+      if (e.candidate) this.signal.send({ type: 'ice.candidate', candidate: e.candidate.candidate, mid: e.candidate.sdpMid ?? '' });
+    };
+    pc.onconnectionstatechange = () => this.ev.onConnectionState(pc.connectionState);
+    pc.ontrack = (e) => {
+      const r = e.receiver as ReceiverWithHints;
+      // Lowest latency: no extra jitter buffer target (TS-03).
+      if ('jitterBufferTarget' in r) r.jitterBufferTarget = 0;
+      if ('playoutDelayHint' in r) r.playoutDelayHint = 0;
+      const stream = new MediaStream([e.track]);
+      if (e.track.kind === 'video') this.ev.onVideo(stream);
+      else this.ev.onAudio(stream); // own element: audio is outside the video's sync group
+    };
+    pc.ondatachannel = (e) => {
+      const ch = e.channel;
+      if (ch.label === 'input') {
+        ch.binaryType = 'arraybuffer';
+        this.input = ch;
+        ch.onopen = () => this.ev.onInputOpen();
+        if (ch.readyState === 'open') this.ev.onInputOpen();
+      } else if (ch.label === 'control') {
+        this.control = ch;
+        ch.onmessage = (m) => {
+          try {
+            this.ev.onControl(JSON.parse(String(m.data)) as ControlIn);
+          } catch {
+            /* ignore */
+          }
+        };
+      }
+    };
+    await pc.setRemoteDescription({ type: 'offer', sdp });
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    this.signal.send({ type: 'sdp.answer', sdp: answer.sdp ?? '' });
+  }
+
+  sendInput(buf: ArrayBuffer) {
+    if (this.input?.readyState === 'open') this.input.send(buf);
+  }
+
+  sendControl(msg: ControlOut) {
+    if (this.control?.readyState === 'open') this.control.send(JSON.stringify(msg));
+  }
+
+  /** Per-interval stats (lifetime averages hide trends; see the T-01 spike). */
+  async stats(): Promise<ClientStats | null> {
+    if (!this.pc) return null;
+    const report = await this.pc.getStats();
+    let v: Record<string, number | string | undefined> = {};
+    let pair: Record<string, number | string | boolean | undefined> = {};
+    report.forEach((r: Record<string, unknown> & { type: string }) => {
+      if (r.type === 'inbound-rtp' && r.kind === 'video') v = r as typeof v;
+      if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') pair = r as typeof pair;
+    });
+    const num = (k: string) => (typeof v[k] === 'number' ? (v[k] as number) : 0);
+    const now = performance.now();
+    const cur: Record<string, number> = {};
+    for (const k of ['jitterBufferDelay', 'jitterBufferEmittedCount', 'totalProcessingDelay', 'totalDecodeTime', 'framesDecoded', 'bytesReceived'])
+      cur[k] = num(k);
+    const d = (k: string) => (cur[k] ?? 0) - (this.prev?.[k] ?? 0);
+    const dt = this.prev ? (now - this.prevAt) / 1000 : 0;
+    const emitted = d('jitterBufferEmittedCount');
+    const decoded = d('framesDecoded');
+    const jb = emitted > 0 ? (d('jitterBufferDelay') / emitted) * 1000 : null;
+    const proc = decoded > 0 ? (d('totalProcessingDelay') / decoded) * 1000 : null;
+    const dec = decoded > 0 ? (d('totalDecodeTime') / decoded) * 1000 : null;
+    const rtt = typeof pair.currentRoundTripTime === 'number' ? pair.currentRoundTripTime * 1000 : null;
+    this.prev = cur;
+    this.prevAt = now;
+    return {
+      fps: typeof v.framesPerSecond === 'number' ? v.framesPerSecond : null,
+      framesDropped: typeof v.framesDropped === 'number' ? v.framesDropped : null,
+      packetsLost: typeof v.packetsLost === 'number' ? v.packetsLost : null,
+      jitterBufferMs: jb,
+      processingMs: proc,
+      decodeMs: dec,
+      rttMs: rtt,
+      bitrateKbps: dt > 0 ? (d('bytesReceived') * 8) / 1000 / dt : null,
+      width: typeof v.frameWidth === 'number' ? v.frameWidth : null,
+      height: typeof v.frameHeight === 'number' ? v.frameHeight : null,
+      decoder: typeof v.decoderImplementation === 'string' ? v.decoderImplementation : null,
+      freezes: typeof v.freezeCount === 'number' ? v.freezeCount : null,
+      latencyMs: proc !== null ? (rtt ?? 0) / 2 + proc : null,
+    };
+  }
+
+  close() {
+    this.offs.forEach((o) => o());
+    this.offs = [];
+    this.input = this.control = null;
+    this.pc?.close();
+    this.pc = null;
+  }
+}

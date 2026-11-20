@@ -38,8 +38,8 @@ web/frontend/src/
 
 **Stream (`StreamView`):**
 
-- `<video autoplay playsinline>` con el `MediaStream` remoto. El audio sale por el mismo elemento.
-- Pantalla completa con `requestFullscreen()` al pulsar "Jugar". El gesto del usuario sirve también para habilitar el audio.
+- `<video autoplay playsinline muted>` con el track de video, y un `<audio>` aparte con el de audio: van en streams distintos para que el navegador no retrase el video por lip-sync (TS-03, spike T-01).
+- Pantalla completa con `requestFullscreen()` desde la barra del stream. El clic en "Conectar" ya cuenta como gesto para el audio; si el navegador lo bloquea igual, aparece un botón "Jugar".
 - `StatsOverlay`, que se alterna con una tecla o con el combo PS + Options:
   - FPS y frames perdidos (`inbound-rtp`).
   - `jitterBufferDelay`.
@@ -48,7 +48,9 @@ web/frontend/src/
   - Latencia estimada.
 - Si el PS5 abre su teclado: `OnScreenKeyboardDialog` con el texto, que responde con `keyboard.*`.
 - Si el PS5 pide el PIN de login: `PinDialog`.
-- Al salir: `session.stop`, con la opción "Apagar la consola" (`sleep: true`).
+- Al salir: `session.stop`, con la opción "Salir y poner la PS5 en reposo" (`sleep: true`).
+- "Conectar" sobre una consola en reposo la despierta, espera a que pase a "Lista" (hasta 60 s) y entra al stream.
+- Validadores de formularios en `src/validation.ts`; preferencias locales en `src/prefs.ts`.
 
 **Estado:** solo hooks de React y un contexto para `SignalClient`. Sin librería de estado global.
 
