@@ -51,13 +51,42 @@ export default function TouchControls({ onState }: { onState: (s: ControllerStat
     };
   }, []);
 
-  // Release everything when the layer goes away (mode change, end of session).
-  useEffect(() => () => onState(touchState([])), [onState]);
-
   const publish = () => {
     onState(touchState([...fingers.current.values()].map((f) => f.control)));
     redraw((n) => n + 1);
   };
+  const publishRef = useRef(publish);
+  publishRef.current = publish;
+
+  // Release everything when the layer goes away (mode change, end of session).
+  useEffect(() => () => onState(touchState([])), [onState]);
+
+  // iOS sometimes loses a finger's pointerup/pointercancel (system gesture, notification,
+  // capture lost), which left a stick stuck. Safety nets: when no finger is on the screen any
+  // more (touch events still report it) or the page loses focus, release everything.
+  useEffect(() => {
+    const releaseAll = () => {
+      if (fingers.current.size === 0) return;
+      fingers.current.clear();
+      publishRef.current();
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length === 0) releaseAll();
+    };
+    const onVisibility = () => {
+      if (document.hidden) releaseAll();
+    };
+    window.addEventListener('touchend', onTouchEnd, true);
+    window.addEventListener('touchcancel', onTouchEnd, true);
+    window.addEventListener('blur', releaseAll);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('touchend', onTouchEnd, true);
+      window.removeEventListener('touchcancel', onTouchEnd, true);
+      window.removeEventListener('blur', releaseAll);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
 
   const update = (f: Finger, e: ReactPointerEvent) => {
     const c = f.control;
@@ -76,8 +105,11 @@ export default function TouchControls({ onState }: { onState: (s: ControllerStat
     const el = (e.target as Element).closest('[data-tc]') as HTMLElement | null;
     if (!el) return; // empty area
     const control = controlFor(el);
-    // one finger per stick: a second one on the same stick is ignored
-    if (control.kind === 'stick' && [...fingers.current.values()].some((f) => f.control.kind === 'stick' && f.control.side === control.side)) return;
+    // One finger per stick: a new touch on a stick takes it over, so a finger whose release
+    // was lost can always be replaced by touching the stick again.
+    if (control.kind === 'stick') {
+      for (const [id, f] of fingers.current) if (f.control.kind === 'stick' && f.control.side === control.side) fingers.current.delete(id);
+    }
     const box = el.getBoundingClientRect();
     e.currentTarget.setPointerCapture(e.pointerId);
     const f: Finger = { control, cx: box.left + box.width / 2, cy: box.top + box.height / 2, r: box.width / 2 };
@@ -112,7 +144,7 @@ export default function TouchControls({ onState }: { onState: (s: ControllerStat
   };
 
   return (
-    <div className="touch-controls" ref={rootRef} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} aria-label="Controles táctiles">
+    <div className="touch-controls" ref={rootRef} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up} aria-label="Controles táctiles">
       <div className={`tc-btn tc-shoulder tc-l2${pressed.l2 ? ' on' : ''}`} data-tc="l2">L2</div>
       <B mask={Button.L1} label="L1" className={`tc-shoulder tc-l1${cls(Button.L1)}`} />
       <div className={`tc-btn tc-shoulder tc-r2${pressed.r2 ? ' on' : ''}`} data-tc="r2">R2</div>
