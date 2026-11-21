@@ -95,7 +95,10 @@ fieldset { border: 1px solid var(--line); border-radius: 8px; display: flex; fle
 .tool-gear:active { background: #ffffff26; }
 
 /* Landscape: a column on the left, icons only, outside the image. */
-@media (orientation: landscape) {
+/* Only when the screen is wider than the 16:9 video (phones in landscape) does the side column
+   use space the video doesn't need. On squarer screens (iPad, 4:3, 16:10) the free space is above
+   and below the video, so the toolbar stays a row underneath, in the black band. */
+@media (orientation: landscape) and (min-aspect-ratio: 16/9) {
   .stream { flex-direction: row; }
   .stream-toolbar { order: -1; flex-direction: column; flex-wrap: nowrap; justify-content: center; overflow-y: auto; padding: calc(6px + env(safe-area-inset-top)) 4px calc(6px + env(safe-area-inset-bottom)) calc(4px + env(safe-area-inset-left)); }
   .stream-stage { padding-top: 0; padding-right: env(safe-area-inset-right); }
