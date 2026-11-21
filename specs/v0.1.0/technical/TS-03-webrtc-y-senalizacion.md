@@ -58,7 +58,7 @@ Formato común: `{ "type": "...", "id": "<opcional, correlación>", ...payload }
 | N→P | `settings.get` | `hostId?`. Sin `hostId`: los valores por defecto. Con `hostId`: los efectivos de esa consola ([FS-06](../functional/FS-06-ajustes.md) R3) |
 | N→P | `settings.set` | `hostId?`, `settings` (parcial). Sin `hostId` cambia los valores por defecto; con `hostId`, los propios de la consola |
 | N→P | `settings.reset` | `hostId`: la consola vuelve a usar los valores por defecto |
-| P→N | `settings` | `settings: { resolution, fps, bitrateKbps, latencyMode }` (`latencyMode`: `"low"` \| `"smooth"`, [TS-13](TS-13-latencia-minima.md)); con `hostId`, además `hostId` y `custom: bool` (si tiene ajustes propios). `settings.json` guarda los valores por defecto en la raíz y los propios en `hosts: { <hostId>: {...} }` |
+| P→N | `settings` | `settings: { resolution, fps, bitrateKbps, latencyMode }` (`latencyMode`: `"low"` \| `"balanced"` \| `"smooth"`, [TS-13](TS-13-latencia-minima.md)); con `hostId`, además `hostId` y `custom: bool` (si tiene ajustes propios). `settings.json` guarda los valores por defecto en la raíz y los propios en `hosts: { <hostId>: {...} }` |
 | N→P | `usage.get` | `hostId`: consumo de datos de la consola ([FS-06](../functional/FS-06-ajustes.md) R4) |
 | N→P | `usage.tag` | `hostId`, `sessionId`, `network: "wifi"\|"mobile"`: la red con la que se jugó esa sesión |
 | N→P | `usage.reset` | `hostId`: borra el historial de la consola |

@@ -5,7 +5,8 @@
 // time until the next video frame that visibly changes is recorded. That covers
 // browser input -> DataChannel -> bridge -> PS5 -> encoder -> bridge -> WebRTC -> decode
 // -> frame presented to the compositor (only the display scan-out is missing).
-// The PS5 must be registered; the test wakes it if needed. Run: npm run latency
+// The PS5 must be registered and ON ITS HOME SCREEN with no game in front: the test presses
+// the D-pad, which a game would receive. It wakes the console if needed. Run: npm run latency
 import { expect, test, type Page } from '@playwright/test';
 
 const SIGNAL = process.env.BRIDGE_SIGNAL ?? 'ws://127.0.0.1:8090/signal';
@@ -51,6 +52,8 @@ interface OverlaySample {
   decode: number | null;
   fps: number | null;
   kbps: number | null;
+  audioJb: number | null;
+  priority: string | null;
 }
 
 async function overlaySample(page: Page): Promise<OverlaySample> {
@@ -66,6 +69,8 @@ async function overlaySample(page: Page): Promise<OverlaySample> {
     decode: num(/decodif\. ([\d.,]+)/),
     fps: num(/· ([\d.,]+) fps/),
     kbps: num(/Bitrate ([\d.]+) kbps/),
+    audioJb: num(/audio ([\d.,]+) ms de buffer/),
+    priority: t.match(/Prioridad: ([a-zíá ]+?) ·/)?.[1] ?? null,
   };
 }
 
@@ -118,6 +123,7 @@ async function measure(page: Page, mode: string) {
     samples.push(await overlaySample(page));
   }
 
+  await page.screenshot({ path: `test-results/latency-${mode}-screen.png` });
   await installFrameDiff(page);
   // Idle noise (the PS5 home screen animates a little).
   await page.waitForTimeout(3000);
@@ -156,6 +162,8 @@ async function measure(page: Page, mode: string) {
       decodeMs: +avg(samples.map((s) => s.decode)).toFixed(1),
       fps: +avg(samples.map((s) => s.fps)).toFixed(1),
       kbps: Math.round(avg(samples.map((s) => s.kbps))),
+      audioJitterBufferMs: +avg(samples.map((s) => s.audioJb)).toFixed(1),
+      priority: samples.at(-1)?.priority ?? null,
     },
     inputToFrame: lat.length
       ? { n: lat.length, misses, medianMs: +median(lat).toFixed(1), p90Ms: +pct(lat, 90).toFixed(1), minMs: +Math.min(...lat).toFixed(1), maxMs: +Math.max(...lat).toFixed(1) }
@@ -168,7 +176,7 @@ async function measure(page: Page, mode: string) {
   return report;
 }
 
-for (const mode of ['low', 'smooth'] as const) {
+for (const mode of ['low', 'balanced', 'smooth'] as const) {
   test(`latency ${mode}`, async ({ page }) => {
     const hostId = await ps5Id();
     const original = (await bridgeRequest({ type: 'settings.get', hostId }, 'settings')).settings as Record<string, unknown>;
@@ -178,6 +186,17 @@ for (const mode of ['low', 'smooth'] as const) {
     try {
       await run(page, mode);
     } finally {
+      // Always end the session, or the next run finds the PS5 "already in use".
+      const gear = page.getByRole('button', { name: 'Mostrar controles' });
+      if (await gear.isVisible().catch(() => false)) await gear.click().catch(() => {});
+      const stop = page.getByRole('button', { name: 'Desconectar' });
+      if (await stop.isVisible().catch(() => false)) {
+        await stop.click().catch(() => {});
+        const wifi = page.getByRole('button', { name: 'Wi-Fi' });
+        await wifi.waitFor({ timeout: 15_000 }).then(() => wifi.click()).catch(() => {});
+        // The PS5 needs a few seconds to free Remote Play ("already in use") before the next run.
+        await page.waitForTimeout(15_000);
+      }
       await restore();
     }
   });
@@ -203,10 +222,5 @@ async function run(page: Page, mode: string) {
   await page.waitForTimeout(4000); // let the first IDR and the jitter buffer settle
   const r = await measure(page, mode);
   expect(r.overlay.fps).toBeGreaterThan(20);
-
-  await page.getByRole('button', { name: 'Desconectar' }).click();
-  const wifi = page.getByRole('button', { name: 'Wi-Fi' });
-  await wifi.waitFor({ timeout: 15_000 }).then(() => wifi.click()).catch(() => {});
-  // The PS5 needs a few seconds to free Remote Play ("already in use") before the next run.
-  await page.waitForTimeout(15_000);
+  expect(r.inputToFrame.n, 'no D-pad press changed the image: is the PS5 on its home screen?').toBeGreaterThan(PRESSES / 2);
 }

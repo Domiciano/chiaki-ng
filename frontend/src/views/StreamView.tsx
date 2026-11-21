@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 // Stream (FS-04, FS-05): WebRTC video/audio, controller input, overlay and dialogs.
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import StatsOverlay, { describePath } from '../components/StatsOverlay';
 import { ExitDialog, KeyboardDialog, PinDialog } from '../components/Dialogs';
@@ -16,6 +16,8 @@ import type { BridgeStats, ControlIn, EndedUsage, Network, SessionState } from '
 import { formatBytes, formatDuration } from '../format';
 
 export const WEBRTC_TIMEOUT_MS = 15000; // FS-04 A4
+/** FS-04 R6: the toolbar folds into the gear after this long without touching the screen. */
+export const TOOLBAR_IDLE_MS = 10000;
 
 type Phase = SessionState | 'starting' | 'failed';
 
@@ -96,6 +98,8 @@ export default function StreamView() {
   // "Wi-Fi o datos" so the session lands in the history with its network.
   const [stopping, setStopping] = useState(false);
   const [endUsage, setEndUsage] = useState<EndedUsage | null>(null);
+  const [toolsOpen, setToolsOpen] = useState(true);
+  const toolsTimer = useRef<number | undefined>(undefined);
 
   const stop = useCallback(
     (sleep: boolean) => {
@@ -274,13 +278,34 @@ export default function StreamView() {
   const path = describePath(bridgeStats?.tsPath);
   const over = phase === 'ended' || phase === 'failed';
 
+  // FS-04 R6: open the toolbar and fold it again after TOOLBAR_IDLE_MS without activity.
+  const openTools = useCallback(() => {
+    setToolsOpen(true);
+    window.clearTimeout(toolsTimer.current);
+    toolsTimer.current = window.setTimeout(() => setToolsOpen(false), TOOLBAR_IDLE_MS);
+  }, []);
+  useEffect(() => {
+    if (phase === 'streaming') openTools();
+    else {
+      window.clearTimeout(toolsTimer.current);
+      setToolsOpen(true);
+    }
+    return () => window.clearTimeout(toolsTimer.current);
+  }, [phase, openTools]);
+  // Touching or moving the mouse while it is open restarts the countdown; folded, only the gear opens it.
+  const onActivity = (e: ReactPointerEvent) => {
+    if (toolsOpen && phase === 'streaming' && (e.type === 'pointerdown' || e.pointerType === 'mouse')) openTools();
+  };
+  const folded = !toolsOpen && phase === 'streaming';
+  const toolsWarn = (path.relay && !over) || (inputMode === 'gamepad' && !pad);
+
   return (
-    <div className="stream" ref={rootRef}>
+    <div className="stream" ref={rootRef} onPointerDown={onActivity} onPointerMove={onActivity}>
       <div className="stream-stage">
         <video ref={videoRef} className="stream-video" autoPlay playsInline muted />
         <audio ref={audioRef} autoPlay />
 
-        {showStats && !over && <StatsOverlay bridge={bridgeStats} client={clientStats} latency={{ lowLatency: peerRef.current?.lowLatency ?? true, inputIntervalMs: pollerRef.current?.intervalMs ?? null }} />}
+        {showStats && !over && <StatsOverlay bridge={bridgeStats} client={clientStats} latency={{ mode: peerRef.current?.latencyMode ?? 'balanced', inputIntervalMs: pollerRef.current?.intervalMs ?? null }} />}
 
         {(phase === 'starting' || phase === 'connecting') && <div className="stream-status">Conectando con la consola…</div>}
         {phase === 'streaming' && needsTap && (
@@ -291,7 +316,7 @@ export default function StreamView() {
       </div>
 
       {/* Below the video in portrait, a column on the left in landscape: never over the image. */}
-      <nav className="stream-toolbar" aria-label="Controles del stream">
+      <nav className={`stream-toolbar${folded ? ' folded' : ''}`} aria-label="Controles del stream" aria-hidden={folded}>
         <ToolButton icon="home" label="PS" onClick={() => peerRef.current?.sendControl({ type: 'home' })} />
         <ToolButton
           icon="stats"
@@ -318,13 +343,19 @@ export default function StreamView() {
           title={
             inputMode === 'gamepad'
               ? pad
-                ? `Solo mando (${pad.id.slice(0, 40)}${pad.standard ? '' : ', mapeo no estándar'}). Toca para usar el teclado`
+                ? `Solo mando (${pad.id.slice(0, 40)}${pad.standard ? '' : ', mapeo no estándar'}${pad.canVibrate ? '' : ', este navegador no lo hace vibrar'}). Toca para usar el teclado`
                 : 'Solo mando, pero no se detecta ninguno: pulsa un botón del mando. Toca para usar el teclado'
               : 'Solo teclado. Toca para usar el mando'
           }
           onClick={toggleInputMode}
         />
       </nav>
+      <button className={`tool-gear${folded ? ' shown' : ''}`} onClick={openTools} aria-label="Mostrar controles" title="Mostrar controles" tabIndex={folded ? 0 : -1} aria-hidden={!folded}>
+        <span className="tool-icon">
+          <Icon name="gear" />
+          {toolsWarn && <span className="tool-badge" />}
+        </span>
+      </button>
 
       {stopping && !over && (
         <div className="modal-backdrop">

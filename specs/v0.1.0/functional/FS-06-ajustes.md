@@ -37,7 +37,7 @@ Jugador.
 | Resolución | 360p, 540p, 720p, 1080p (`ChiakiVideoResolutionPreset`) | 720p |
 | FPS | 30, 60 | 60 |
 | Bitrate | Automático según la resolución (`chiaki_connect_video_profile_preset`: 360p 2.000, 540p 6.000, 720p 10.000 y 1080p 15.000 kbps) o manual, 2.000–50.000 kbps | Automático |
-| Prioridad | Latencia mínima, Fluidez ([TS-13](../technical/TS-13-latencia-minima.md)) | Latencia mínima |
+| Prioridad | Latencia mínima, Equilibrado, Fluidez ([TS-13](../technical/TS-13-latencia-minima.md)) | Equilibrado |
 | Intensidad de la vibración | Apagada, Débil, Normal, Fuerte ([FS-05](FS-05-control-bluetooth.md) R4) | Normal |
 | Zona muerta de los sticks | 0,00–0,30 | 0,08 |
 | Mostrar estadísticas al iniciar | Sí, No | No |

@@ -5,7 +5,9 @@ import { DEFAULT_PREFS, loadPrefs, savePrefs } from './prefs';
 import { describePath } from './components/StatsOverlay';
 import { AUTO_BITRATE, bitrateWarning, describeQuality, draftFrom } from './components/StreamSettingsFields';
 import { scaleRumble } from './input/GamepadPoller';
-import { offersZeroPlayoutDelay } from './rtc/StreamPeer';
+import { latencyModeFromOffer, offersZeroPlayoutDelay } from './rtc/StreamPeer';
+import { audioLagMs } from './components/StatsOverlay';
+import type { ClientStats } from './rtc/StreamPeer';
 
 describe('validation', () => {
   it('IPv4', () => {
@@ -85,7 +87,7 @@ describe('bitrate clarity (FS-06 R6, CA-06.9)', () => {
   });
   it('fills a missing latencyMode from older bridges', () => {
     const d = draftFrom({ resolution: '720p', fps: 60, bitrateKbps: 0 } as never);
-    expect(d.settings.latencyMode).toBe('low');
+    expect(d.settings.latencyMode).toBe('balanced');
   });
 });
 
@@ -102,5 +104,20 @@ describe('latency mode (TS-13)', () => {
   it('detects the playout-delay offer', () => {
     expect(offersZeroPlayoutDelay('m=video 9 UDP/TLS/RTP/SAVPF 96\r\na=extmap:6 http://www.webrtc.org/experiments/rtp-hdrext/playout-delay\r\n')).toBe(true);
     expect(offersZeroPlayoutDelay('m=video 9 UDP/TLS/RTP/SAVPF 96\r\n')).toBe(false);
+  });
+  it('reads the priority from the offer', () => {
+    const v = 'm=video 9 UDP/TLS/RTP/SAVPF 96\r\n';
+    const pd = 'a=extmap:6 http://www.webrtc.org/experiments/rtp-hdrext/playout-delay\r\n';
+    expect(latencyModeFromOffer(v + pd + 'a=x-chiaki-latency-mode:low\r\n')).toBe('low');
+    expect(latencyModeFromOffer(v + 'a=x-chiaki-latency-mode:balanced\r\n')).toBe('balanced');
+    expect(latencyModeFromOffer(v + 'a=x-chiaki-latency-mode:smooth\r\n')).toBe('smooth');
+    expect(latencyModeFromOffer(v + pd)).toBe('low'); // older bridge
+    expect(latencyModeFromOffer(v)).toBe('balanced');
+  });
+  it('flags sound running behind the image', () => {
+    const c = { jitterBufferMs: 2, audioJitterBufferMs: 150 } as ClientStats;
+    expect(audioLagMs(c)).toBe(148);
+    expect(audioLagMs({ ...c, audioJitterBufferMs: 40 })).toBeNull();
+    expect(audioLagMs(null)).toBeNull();
   });
 });

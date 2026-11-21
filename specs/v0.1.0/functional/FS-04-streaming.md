@@ -42,7 +42,8 @@ Jugador.
 - **R1:** una sola sesión de stream a la vez. Un segundo intento mientras hay una activa muestra "Ya hay una sesión activa".
 - **R2:** la resolución, los FPS y el bitrate salen de Ajustes (FS-06).
 - **R3:** el overlay de estadísticas se muestra y oculta con PS + Options mantenidos, o con la tecla `F2`.
-- **R5:** con la prioridad "Latencia mínima" (por defecto, [FS-06](FS-06-ajustes.md)), el navegador pinta cada frame en cuanto se decodifica y el mando se muestrea cada 4 ms ([TS-13](../technical/TS-13-latencia-minima.md)). El overlay desglosa la latencia estimada en red, jitter buffer, decodificación y mando.
+- **R5:** con la prioridad "Latencia mínima" ([FS-06](FS-06-ajustes.md)), el navegador pinta cada frame en cuanto se decodifica; con "Equilibrado" (por defecto) usa el colchón mínimo; con "Fluidez" usa el colchón del navegador, para redes con jitter. El mando se muestrea cada 4 ms ([TS-13](../technical/TS-13-latencia-minima.md)). El overlay desglosa la latencia estimada en red, jitter buffer, decodificación y mando, y avisa si el sonido va atrasado.
+- **R6:** tras 10 s sin tocar la pantalla (ni mover el ratón) durante el stream, la barra de herramientas se recoge con una animación en un solo botón: una tuerca azul en la esquina (abajo a la izquierda en vertical, arriba a la izquierda en horizontal), sobre la imagen. Tocar la tuerca despliega la barra y reinicia la cuenta. La tuerca muestra el punto de aviso si algún botón lo tenía (relé DERP, mando no detectado). El mando y el teclado no cuentan como actividad.
 - **R4:** el overlay muestra la ruta de Tailscale ("Ruta: directa" o "Ruta: relé DERP (<región>)"). Si es DERP, aparece un aviso visible aunque el overlay esté oculto: "Conexión por relé: más latencia. Revisa la ruta directa de Tailscale".
 
 ## Criterios de aceptación
@@ -59,6 +60,8 @@ Jugador.
 - **CA-04.11** Dada una sesión cuyo túnel pasa por DERP, entonces el aviso de R4 aparece en menos de 10 s.
 - **CA-04.10** Dada una sesión activa en Edge y en Safari, entonces CA-04.1 y CA-04.2 también se cumplen.
 - **CA-04.12** Dada una sesión 720p60 en la Wi-Fi de casa con ruta directa, cuando la prioridad es "Latencia mínima", entonces el jitter buffer del overlay es menor que con "Fluidez" y la latencia estimada no supera 20 ms.
+- **CA-04.14** Dada una sesión activa sin tocar la pantalla durante 10 s, entonces la barra se recoge en la tuerca azul; al tocar la tuerca, la barra vuelve a aparecer.
+- **CA-04.15** Dada la prioridad "Equilibrado" o "Fluidez" con 1 % de pérdidas, entonces el desfase de audio cumple CA-04.4.
 - **CA-04.13** Dada la medición con cámara de [TS-13](../technical/TS-13-latencia-minima.md), entonces la latencia de extremo a extremo queda a ±15 ms del cliente de escritorio en la misma red.
 
 ## Fuera de alcance

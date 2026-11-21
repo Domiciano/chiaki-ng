@@ -20,6 +20,29 @@ export function scaleRumble(v: number, vibration: Vibration): number {
 export interface PadInfo {
   id: string;
   standard: boolean;
+  /** The browser exposes the Vibration API for this pad (not on iPhone/iPad). */
+  canVibrate: boolean;
+}
+
+type Actuator = { playEffect?: (t: string, p: object) => Promise<unknown>; reset?: () => Promise<unknown> };
+
+/** FS-05 R4: whether the browser can make this pad vibrate (`vibrationActuator`, dual-rumble). */
+export function canVibrate(pad: Gamepad | null | undefined): boolean {
+  return typeof (pad as (Gamepad & { vibrationActuator?: Actuator }) | null | undefined)?.vibrationActuator?.playEffect === 'function';
+}
+
+/** The first connected pad, for Ajustes (test the vibration without a session). */
+export function firstPad(): Gamepad | null {
+  return (navigator.getGamepads?.() ?? []).find((p): p is Gamepad => !!p) ?? null;
+}
+
+/** Ajustes: a short test effect at the chosen intensity. False when the browser can't. */
+export function testVibration(vibration: Vibration): boolean {
+  const pad = firstPad() as (Gamepad & { vibrationActuator?: Actuator }) | null;
+  if (!canVibrate(pad)) return false;
+  const m = scaleRumble(200, vibration);
+  pad!.vibrationActuator!.playEffect!('dual-rumble', { duration: 400, strongMagnitude: m, weakMagnitude: m })?.catch(() => {});
+  return true;
 }
 
 export interface PollerOptions {
@@ -114,7 +137,7 @@ export class GamepadPoller {
     const id = pad ? pad.id : null;
     if (id !== this.padId) {
       this.padId = id;
-      this.opts.onPadChange?.(pad ? { id: pad.id, standard: pad.mapping === 'standard' } : null);
+      this.opts.onPadChange?.(pad ? { id: pad.id, standard: pad.mapping === 'standard', canVibrate: canVibrate(pad) } : null);
     }
     if (this.paused) return;
     const raw = this.mode === 'keyboard' ? this.keyboard.state() : pad ? mapGamepad(pad, this.deadzone) : IDLE_STATE;
@@ -136,7 +159,6 @@ export class GamepadPoller {
    * No-op without the Vibration API.
    */
   rumble(left: number, right: number, source: 'rumble' | 'haptics' = 'rumble') {
-    type Actuator = { playEffect?: (t: string, p: object) => Promise<unknown>; reset?: () => Promise<unknown> };
     const pad = this.currentPad() as (Gamepad & { vibrationActuator?: Actuator }) | null;
     const act = pad?.vibrationActuator;
     if (!act) return;

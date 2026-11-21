@@ -2,7 +2,7 @@
 // Browser side of the WebRTC session (TS-03, TS-04). The bridge offers; we answer.
 
 import type { SignalClient } from '../signal/SignalClient';
-import type { ControlIn, ControlOut } from '../types/protocol';
+import type { ControlIn, ControlOut, LatencyMode } from '../types/protocol';
 import { unlockIceInterfaces } from './iceUnlock';
 
 export interface ClientStats {
@@ -10,6 +10,8 @@ export interface ClientStats {
   framesDropped: number | null;
   packetsLost: number | null;
   jitterBufferMs: number | null;
+  /** Audio jitter buffer: when it grows well past the video's, sound lags the image. */
+  audioJitterBufferMs: number | null;
   processingMs: number | null;
   decodeMs: number | null;
   rttMs: number | null;
@@ -25,6 +27,14 @@ export interface ClientStats {
 /** The bridge only offers playout-delay with latencyMode "low" (TS-13). */
 export function offersZeroPlayoutDelay(sdp: string): boolean {
   return /a=extmap:\d+ http:\/\/www\.webrtc\.org\/experiments\/rtp-hdrext\/playout-delay/.test(sdp);
+}
+
+/** The session's priority, from the bridge's offer (`a=x-chiaki-latency-mode`, TS-13). Older
+ *  bridges: playout-delay means "low", otherwise "balanced" (what they did without it). */
+export function latencyModeFromOffer(sdp: string): LatencyMode {
+  const m = sdp.match(/a=x-chiaki-latency-mode:(low|balanced|smooth)/);
+  if (m) return m[1] as LatencyMode;
+  return offersZeroPlayoutDelay(sdp) ? 'low' : 'balanced';
 }
 
 export interface StreamPeerEvents {
@@ -44,8 +54,8 @@ export class StreamPeer {
   private offs: Array<() => void> = [];
   private prev: Record<string, number> | null = null;
   private prevAt = 0;
-  /** True when the session uses "Latencia mínima" (playout-delay offered). */
-  lowLatency = true;
+  /** The session's priority (TS-13), known from the offer. */
+  latencyMode: LatencyMode = 'balanced';
 
   constructor(private signal: SignalClient, private ev: StreamPeerEvents) {
     this.offs.push(signal.on('sdp.offer', (m) => void this.onOffer(m.sdp)));
@@ -58,7 +68,7 @@ export class StreamPeer {
 
   private async onOffer(sdp: string) {
     this.pc?.close();
-    this.lowLatency = offersZeroPlayoutDelay(sdp);
+    this.latencyMode = latencyModeFromOffer(sdp);
     await unlockIceInterfaces(); // WebKit: expose the Tailscale interface (see iceUnlock.ts)
     // No STUN/TURN: the bridge offers one host candidate on its Tailscale IP (TS-03).
     const pc = new RTCPeerConnection({ iceServers: [] });
@@ -69,8 +79,8 @@ export class StreamPeer {
     pc.onconnectionstatechange = () => this.ev.onConnectionState(pc.connectionState);
     pc.ontrack = (e) => {
       const r = e.receiver as ReceiverWithHints;
-      // "Latencia mínima": no extra jitter buffer target (TS-03, TS-13). "Fluidez": the browser's.
-      if (this.lowLatency) {
+      // "Latencia mínima" and "Equilibrado": no extra jitter buffer target (TS-03, TS-13). "Fluidez": the browser's.
+      if (this.latencyMode !== 'smooth') {
         if ('jitterBufferTarget' in r) r.jitterBufferTarget = 0;
         if ('playoutDelayHint' in r) r.playoutDelayHint = 0;
       }
@@ -115,9 +125,11 @@ export class StreamPeer {
     if (!this.pc) return null;
     const report = await this.pc.getStats();
     let v: Record<string, number | string | undefined> = {};
+    let a: Record<string, number | string | undefined> = {};
     let pair: Record<string, number | string | boolean | undefined> = {};
     report.forEach((r: Record<string, unknown> & { type: string }) => {
       if (r.type === 'inbound-rtp' && r.kind === 'video') v = r as typeof v;
+      if (r.type === 'inbound-rtp' && r.kind === 'audio') a = r as typeof a;
       if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') pair = r as typeof pair;
     });
     const num = (k: string) => (typeof v[k] === 'number' ? (v[k] as number) : 0);
@@ -125,11 +137,14 @@ export class StreamPeer {
     const cur: Record<string, number> = {};
     for (const k of ['jitterBufferDelay', 'jitterBufferEmittedCount', 'totalProcessingDelay', 'totalDecodeTime', 'framesDecoded', 'bytesReceived'])
       cur[k] = num(k);
+    for (const k of ['jitterBufferDelay', 'jitterBufferEmittedCount']) cur[`audio.${k}`] = typeof a[k] === 'number' ? (a[k] as number) : 0;
     const d = (k: string) => (cur[k] ?? 0) - (this.prev?.[k] ?? 0);
     const dt = this.prev ? (now - this.prevAt) / 1000 : 0;
     const emitted = d('jitterBufferEmittedCount');
     const decoded = d('framesDecoded');
     const jb = emitted > 0 ? (d('jitterBufferDelay') / emitted) * 1000 : null;
+    const aEmitted = d('audio.jitterBufferEmittedCount');
+    const ajb = aEmitted > 0 ? (d('audio.jitterBufferDelay') / aEmitted) * 1000 : null;
     const proc = decoded > 0 ? (d('totalProcessingDelay') / decoded) * 1000 : null;
     const dec = decoded > 0 ? (d('totalDecodeTime') / decoded) * 1000 : null;
     const rtt = typeof pair.currentRoundTripTime === 'number' ? pair.currentRoundTripTime * 1000 : null;
@@ -140,6 +155,7 @@ export class StreamPeer {
       framesDropped: typeof v.framesDropped === 'number' ? v.framesDropped : null,
       packetsLost: typeof v.packetsLost === 'number' ? v.packetsLost : null,
       jitterBufferMs: jb,
+      audioJitterBufferMs: ajb,
       processingMs: proc,
       decodeMs: dec,
       rttMs: rtt,

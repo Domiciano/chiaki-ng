@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "latency": "playwright test latency.spec.ts"
+    "latency": "playwright test latency.spec.ts",
+    "toolbar": "playwright test toolbar.spec.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.0"

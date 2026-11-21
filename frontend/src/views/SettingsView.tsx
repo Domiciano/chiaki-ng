@@ -7,7 +7,11 @@ import { useConnectionState, useSignal } from '../signal/context';
 import { SignalError } from '../signal/SignalClient';
 import { clampDeadzone, loadPrefs, savePrefs, type LocalPrefs, type Vibration } from '../prefs';
 import { validateBitrate } from '../validation';
+import { canVibrate, firstPad, testVibration } from '../input/GamepadPoller';
 import StreamSettingsFields, { draftFrom, settingsFrom, type QualityDraft } from '../components/StreamSettingsFields';
+
+export const NO_VIBRATION =
+  'Este navegador no puede hacer vibrar el mando. Safari y los demás navegadores de iPhone y iPad no lo permiten; funciona en Chrome o Edge (Android, Windows, Mac) y en Safari de Mac.';
 
 export default function SettingsView() {
   const signal = useSignal();
@@ -15,6 +19,17 @@ export default function SettingsView() {
   const [draft, setDraft] = useState<QualityDraft | null>(null);
   const [prefs, setPrefs] = useState<LocalPrefs>(loadPrefs);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [vibTest, setVibTest] = useState<string | null>(null);
+
+  const tryVibration = () => {
+    const pad = firstPad();
+    if (!pad) setVibTest('No se detecta ningún mando: pulsa un botón del mando y vuelve a probar.');
+    else if (!canVibrate(pad)) setVibTest(NO_VIBRATION);
+    else {
+      testVibration(prefs.vibration);
+      setVibTest(prefs.vibration === 'off' ? 'La vibración está apagada.' : 'El mando debería vibrar ahora.');
+    }
+  };
 
   useEffect(() => {
     if (conn !== 'open') return;
@@ -63,6 +78,12 @@ export default function SettingsView() {
             <option value="strong">Fuerte</option>
           </select>
         </label>
+        <div className="inline-form">
+          <button type="button" onClick={tryVibration}>
+            Probar vibración
+          </button>
+          {vibTest && <span className="muted">{vibTest}</span>}
+        </div>
         <details className="muted">
           <summary>Cómo bajar la latencia</summary>
           <ul>

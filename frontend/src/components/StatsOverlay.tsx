@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 import type { ClientStats } from '../rtc/StreamPeer';
-import type { BridgeStats } from '../types/protocol';
+import type { BridgeStats, LatencyMode } from '../types/protocol';
 import { formatBytes } from '../format';
 
 export function describePath(tsPath: string | undefined): { label: string; relay: boolean } {
@@ -15,13 +15,23 @@ const f = (v: number | null | undefined, digits = 0) => (v === null || v === und
 
 const kbps = (v: number | null | undefined) => (v === null || v === undefined || !Number.isFinite(v) ? '–' : Math.round(v).toLocaleString('es'));
 
+export const LATENCY_MODE_LABEL: Record<LatencyMode, string> = { low: 'latencia mínima', balanced: 'equilibrado', smooth: 'fluidez' };
+
+/** How far the sound runs behind the image, from both jitter buffers; null if under 60 ms. */
+export function audioLagMs(c: ClientStats | null): number | null {
+  if (!c || c.audioJitterBufferMs === null || c.jitterBufferMs === null) return null;
+  const lag = c.audioJitterBufferMs - c.jitterBufferMs;
+  return lag >= 60 ? lag : null;
+}
+
 export interface LatencyInfo {
-  lowLatency: boolean;
+  mode: LatencyMode;
   inputIntervalMs: number | null;
 }
 
 export default function StatsOverlay({ bridge, client, latency }: { bridge: BridgeStats | null; client: ClientStats | null; latency?: LatencyInfo }) {
   const path = describePath(bridge?.tsPath);
+  const lag = audioLagMs(client);
   const net = client?.rttMs !== null && client?.rttMs !== undefined ? client.rttMs / 2 : null;
   return (
     <div className="stats-overlay" aria-live="off">
@@ -38,7 +48,8 @@ export default function StatsOverlay({ bridge, client, latency }: { bridge: Brid
         Latencia estimada {f(client?.latencyMs, 0)} ms = red {f(net, 1)} · jitter buffer {f(client?.jitterBufferMs, 1)} · decodif. {f(client?.decodeMs, 1)}
         {latency?.inputIntervalMs != null && <> · mando ≤{f(latency.inputIntervalMs, 0)}</>}
       </div>
-      {latency && <div>Prioridad: {latency.lowLatency ? 'latencia mínima' : 'fluidez'}</div>}
+      {latency && <div>Prioridad: {LATENCY_MODE_LABEL[latency.mode]} · audio {f(client?.audioJitterBufferMs, 0)} ms de buffer</div>}
+      {lag !== null && <div className="warn">El sonido va ~{f(lag, 0)} ms detrás de la imagen por la red{latency?.mode === 'low' ? '. Con "Equilibrado" van más parejos' : ''}.</div>}
       {bridge?.sessionBytes !== undefined && <div>Datos de esta sesión: {formatBytes(bridge.sessionBytes)}</div>}
       <div className={path.relay ? 'warn' : ''}>Ruta: {path.label}</div>
       {path.relay && <div className="warn">Conexión por relé: más latencia. Revisa la ruta directa de Tailscale.</div>}

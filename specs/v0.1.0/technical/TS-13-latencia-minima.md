@@ -23,8 +23,12 @@ Lo que la app puede recortar es el jitter buffer, el muestreo del mando y, en pa
 - Con `0/0`, Chrome y Safari (libwebrtc) pintan cada frame en cuanto se decodifica, sin el suavizado del jitter buffer. Se suma a `jitterBufferTarget = 0`, que ya se aplica en `StreamPeer`.
 - Solo se escribe si el navegador acepta la extensión en la respuesta SDP (`a=extmap` con la misma URI). Si no, no cambia nada.
 - Depende de la **prioridad** de la consola ([FS-06](../functional/FS-06-ajustes.md)):
-  - `latencyMode: "low"` (por defecto): `playout-delay 0/0` y `jitterBufferTarget = 0`.
-  - `latencyMode: "smooth"`: sin la extensión y con `jitterBufferTarget = null`, es decir, el valor del navegador. Para redes con mucho jitter (DERP, datos móviles), donde pintar sin colchón produce tirones.
+  - `latencyMode: "low"` (Latencia mínima): `playout-delay 0/0` y `jitterBufferTarget = 0`. El video nunca espera; el audio sí (su jitter buffer crece con las pérdidas), así que en redes con pérdidas el sonido se atrasa respecto a la imagen.
+  - `latencyMode: "balanced"` (Equilibrado, **por defecto**): sin la extensión y con `jitterBufferTarget = 0`. Es la configuración que tenía la app antes de TS-13: el colchón del video es mínimo pero crece con el jitter, de modo que sigue más o menos al del audio.
+  - `latencyMode: "smooth"` (Fluidez): sin la extensión y con el colchón del navegador (`jitterBufferTarget = null`). Para redes con mucho jitter (DERP, datos móviles), donde pintar sin colchón produce tirones.
+- El audio va siempre en su propio stream (`msid` `chiaki-audio`) para que el navegador no retrase el video por él. Se probó ponerlo en el stream del video en "smooth" (lip-sync): el video quedó ~570 ms atrasado, porque las marcas de tiempo del audio (muestras) y del video (reloj del puente) no comparten referencia. Se descartó.
+- La oferta lleva `a=x-chiaki-latency-mode:<modo>` en la sección de video; el navegador la lee para fijar `jitterBufferTarget`. Con puentes anteriores: extensión → "low"; si no, "balanced".
+- El overlay muestra el colchón del audio y, si supera en 60 ms o más al del video (fuera de "Fluidez"), avisa: "El sonido va ~N ms detrás de la imagen por la red".
 
 ### 2. Muestreo del mando
 
@@ -39,7 +43,7 @@ El overlay separa la cifra estimada en sus partes, para saber qué recortar:
 
 ```
 Latencia estimada 24 ms = red 3 · jitter buffer 6 · decodif. 2 · mando ≤4
-Prioridad: latencia mínima
+Prioridad: equilibrado · audio 40 ms de buffer
 ```
 
 El mando muestra el intervalo de muestreo vigente (4 ms, o el de `requestAnimationFrame` si el navegador ignora el temporizador).
@@ -66,9 +70,9 @@ Se muestran en la ayuda de la página de Ajustes:
 
 ## Contratos
 
-- `settings` gana `latencyMode: "low" | "smooth"` (por defecto `"low"`), por consola como el resto ([TS-03](TS-03-webrtc-y-senalizacion.md)).
+- `settings` gana `latencyMode: "low" | "balanced" | "smooth"` (por defecto `"balanced"`), por consola como el resto ([TS-03](TS-03-webrtc-y-senalizacion.md)).
 - `session.start` no cambia: el puente lee `latencyMode` de los ajustes de la consola y decide si escribe la extensión.
-- `stats` no cambia. El desglose sale de `getStats()` en el navegador.
+- `stats` gana `latencyMode` (informativo); la oferta SDP lleva `a=x-chiaki-latency-mode`. El desglose sale de `getStats()` en el navegador.
 
 ## Código de chiaki-ng que se reutiliza
 
@@ -77,6 +81,7 @@ Se muestran en la ayuda de la página de Ajustes:
 ## Riesgos
 
 - Con `playout-delay 0/0` y jitter alto, el video da tirones. Es la razón de la prioridad "Fluidez".
+- Con `playout-delay 0/0` y pérdidas, el sonido se atrasa (visto en el iPhone, 2026-11-21). Por eso "Latencia mínima" dejó de ser el valor por defecto.
 - Safari podría ignorar la extensión. Se verifica con `jitterBufferDelay` en `getStats()` antes y después.
 - Algunos navegadores limitan los temporizadores a 4 ms o más (y a 1 s en segundo plano). En primer plano basta.
 
