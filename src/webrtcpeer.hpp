@@ -27,6 +27,7 @@ struct PeerOptions
 	uint16_t port_max = 50100;
 	std::string h264_profile_level_id = "42e01f";
 	bool zero_playout_delay = true; // latencyMode "low": render each frame as soon as decoded (TS-13)
+	std::string latency_mode = "balanced"; // announced in the offer (a=x-chiaki-latency-mode), TS-13
 };
 
 struct PeerCallbacks

@@ -61,7 +61,8 @@ private:
 	bool session_started = false;
 	std::string host_address;
 	ChiakiConnectVideoProfile profile = {};
-	bool zero_playout_delay = true;
+	std::string latency_mode = "balanced";
+	bool zero_playout_delay = false;
 	HapticsRumble haptics;
 	std::mutex haptics_mutex;
 

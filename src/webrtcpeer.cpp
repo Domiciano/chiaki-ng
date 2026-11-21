@@ -106,6 +106,8 @@ void WebRtcPeer::Start()
 	if(options.zero_playout_delay)
 		vdesc.addExtMap(rtc::Description::Entry::ExtMap(kPlayoutDelayExtId, kPlayoutDelayUri));
 	vdesc.addSSRC(video_ssrc, cname, "chiaki", "video");
+	// The browser reads the priority from here to set its jitter buffer target (TS-13).
+	vdesc.addAttribute("x-chiaki-latency-mode:" + options.latency_mode);
 	video = pc->addTrack(vdesc);
 	video_cfg = std::make_shared<rtc::RtpPacketizationConfig>(video_ssrc, cname, VIDEO_PT, rtc::H264RtpPacketizer::ClockRate);
 	auto vpack = std::make_shared<rtc::H264RtpPacketizer>(rtc::NalUnit::Separator::StartSequence, video_cfg, kMaxRtpFragment);
@@ -128,6 +130,7 @@ void WebRtcPeer::Start()
 	adesc.addOpusCodec(AUDIO_PT);
 	// Separate stream id from the video on purpose: browsers lip-sync tracks of the same
 	// stream, delaying video to match audio. For a game, video latency wins (T-01 spike).
+	// Sharing it ("smooth" in a first try of TS-13) delayed the video ~570 ms.
 	adesc.addSSRC(audio_ssrc, cname, "chiaki-audio", "audio");
 	audio = pc->addTrack(adesc);
 	audio_cfg = std::make_shared<rtc::RtpPacketizationConfig>(audio_ssrc, cname, AUDIO_PT, rtc::OpusRtpPacketizer::DefaultClockRate);

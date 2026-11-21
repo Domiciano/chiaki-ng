@@ -357,12 +357,16 @@ static void TestHaptics()
 static void TestLatencyMode()
 {
 	bridge::StreamSettings s;
+	CHECK(s.latency_mode == "balanced");
+	CHECK(!bridge::SettingsFromJson(json{{"latencyMode", "low"}}, s));
 	CHECK(s.latency_mode == "low");
 	CHECK(!bridge::SettingsFromJson(json{{"latencyMode", "smooth"}}, s));
 	CHECK(s.latency_mode == "smooth");
 	CHECK(bridge::SettingsFromJson(json{{"latencyMode", "fast"}}, s).has_value());
 	CHECK(s.latency_mode == "smooth");
 	CHECK(bridge::SettingsToJson(s)["latencyMode"] == "smooth");
+	CHECK(!bridge::SettingsFromJson(json{{"latencyMode", "balanced"}}, s));
+	CHECK(s.latency_mode == "balanced");
 }
 
 int main()

@@ -51,7 +51,8 @@ bool StreamSession::Start(const RegisteredHost &host, const std::string &address
 {
 	host_address = address;
 	profile = settings.VideoProfile();
-	zero_playout_delay = settings.latency_mode != "smooth";
+	latency_mode = settings.latency_mode;
+	zero_playout_delay = latency_mode == "low";
 
 	ChiakiConnectInfo info = {};
 	info.ps5 = host.IsPs5();
@@ -103,7 +104,7 @@ bool StreamSession::Start(const RegisteredHost &host, const std::string &address
 	}
 	session_started = true;
 	CHIAKI_LOGI(log, "Session started with %s (%ux%u@%u, %u kbps, latency %s)", host_address.c_str(),
-		profile.width, profile.height, profile.max_fps, profile.bitrate, zero_playout_delay ? "low" : "smooth");
+		profile.width, profile.height, profile.max_fps, profile.bitrate, latency_mode.c_str());
 	if(events.on_state)
 		events.on_state("connecting");
 	stats_thread = std::thread(&StreamSession::StatsLoop, this);
@@ -124,6 +125,7 @@ void StreamSession::CreatePeer(const std::string &profile_level_id)
 	PeerOptions opts = peer_options;
 	opts.h264_profile_level_id = profile_level_id;
 	opts.zero_playout_delay = zero_playout_delay;
+	opts.latency_mode = latency_mode;
 	PeerCallbacks cb;
 	cb.on_local_description = [this](const std::string &type, const std::string &sdp) {
 		if(events.on_local_description)
@@ -274,6 +276,7 @@ void StreamSession::StatsLoop()
 			{"fps", df},
 			{"bitrateKbps", db * 8 / 1000},
 			{"targetKbps", profile.bitrate},
+			{"latencyMode", latency_mode},
 			{"framesLost", stat_frames_lost.load()},
 			{"sessionBytes", wire_down.load() + wire_up.load()},
 			{"width", profile.width},

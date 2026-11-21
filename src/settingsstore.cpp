@@ -61,8 +61,8 @@ std::optional<std::string> SettingsFromJson(const nlohmann::json &j, StreamSetti
 	}
 	if(j.contains("latencyMode"))
 	{
-		if(!j["latencyMode"].is_string() || (j["latencyMode"] != "low" && j["latencyMode"] != "smooth"))
-			return "latencyMode must be low or smooth";
+		if(!j["latencyMode"].is_string() || (j["latencyMode"] != "low" && j["latencyMode"] != "balanced" && j["latencyMode"] != "smooth"))
+			return "latencyMode must be low, balanced or smooth";
 		s.latency_mode = j["latencyMode"].get<std::string>();
 	}
 	out = s;
