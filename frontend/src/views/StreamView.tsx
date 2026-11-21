@@ -344,7 +344,7 @@ export default function StreamView() {
   const toolsWarn = (path.relay && !over) || (inputMode === 'gamepad' && !pad);
 
   return (
-    <div className="stream" ref={rootRef} onPointerDown={onActivity} onPointerMove={onActivity}>
+    <div className={`stream${inputMode === 'touch' ? ' touch-mode' : ''}`} ref={rootRef} onPointerDown={onActivity} onPointerMove={onActivity}>
       <div className="stream-stage">
         <video ref={videoRef} className="stream-video" autoPlay playsInline muted />
         <audio ref={audioRef} autoPlay />
