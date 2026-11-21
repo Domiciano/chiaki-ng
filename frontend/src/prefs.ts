@@ -3,8 +3,9 @@
 
 import { DEFAULT_DEADZONE } from './input/mapping';
 
-/** Which device drives the console: only the gamepad, or only the keyboard (TS-05). */
-export type InputMode = 'gamepad' | 'keyboard';
+/** Which device drives the console: only the gamepad, only the keyboard (TS-05), or the on-screen touch controls (FS-05 R5). */
+export type InputMode = 'gamepad' | 'keyboard' | 'touch';
+export const INPUT_MODES: readonly InputMode[] = ['gamepad', 'keyboard', 'touch'];
 
 /** Local vibration scale (FS-05 R4). */
 export type Vibration = 'off' | 'weak' | 'normal' | 'strong';
@@ -31,7 +32,7 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> = localStorage): Loc
     return {
       deadzone: clampDeadzone(typeof raw.deadzone === 'number' ? raw.deadzone : DEFAULT_PREFS.deadzone),
       showStatsOnStart: typeof raw.showStatsOnStart === 'boolean' ? raw.showStatsOnStart : DEFAULT_PREFS.showStatsOnStart,
-      inputMode: raw.inputMode === 'keyboard' || raw.inputMode === 'gamepad' ? raw.inputMode : DEFAULT_PREFS.inputMode,
+      inputMode: INPUT_MODES.includes(raw.inputMode as InputMode) ? (raw.inputMode as InputMode) : DEFAULT_PREFS.inputMode,
       vibration: isVibration(raw.vibration) ? raw.vibration : DEFAULT_PREFS.vibration,
     };
   } catch {

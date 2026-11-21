@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 import { describe, expect, it } from 'vitest';
 import fixtures from '../../../shared/fixtures/input-v1.json';
-import { Button, decodeInputV1, encodeInputV1, INPUT_V1_SIZE, type ControllerState } from './inputCodec';
+import { Button, decodeInputV1, encodeInputV1, IDLE_STATE, INPUT_V1_SIZE, type ControllerState } from './inputCodec';
 import { applyRadialDeadzone, axisToInt16, mapGamepad, STANDARD_BUTTONS, triggerToUint8, type GamepadLike } from './mapping';
 import { ComboDetector, COMBO_HOLD_MS } from './combos';
 import { KEY_MAP, KeyboardFallback, keyboardState, STICK_KEYS, TRIGGER_KEYS } from './keyboardFallback';
 import { pickGamepad } from './GamepadPoller';
+import { dpadMask, STICK_RADIUS_PX, stickAxes, touchState } from './touchControls';
 
 const toHex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 const fromHex = (h: string) => new Uint8Array(h.match(/../g)!.map((x) => parseInt(x, 16))).buffer;
@@ -167,5 +168,36 @@ describe('keyboard sends on the event (TS-13)', () => {
     expect(n).toBe(2);
     key('keydown', 'KeyP'); // unmapped
     expect(n).toBe(2);
+  });
+});
+
+describe('touch controls (FS-05 R5)', () => {
+  it('maps the D-pad to eight directions with a dead zone', () => {
+    expect(dpadMask(0.1, 0)).toBe(0);
+    expect(dpadMask(1, 0)).toBe(Button.DPAD_RIGHT);
+    expect(dpadMask(0, -1)).toBe(Button.DPAD_UP);
+    expect(dpadMask(-0.7, 0.7)).toBe(Button.DPAD_LEFT | Button.DPAD_DOWN);
+    expect(dpadMask(-1, -0.05)).toBe(Button.DPAD_LEFT);
+  });
+
+  it('clamps the floating stick to its radius', () => {
+    expect(stickAxes(0, 0)).toEqual([0, 0]);
+    expect(stickAxes(STICK_RADIUS_PX / 2, 0)).toEqual([16384, 0]);
+    expect(stickAxes(0, 500)).toEqual([0, 32767]);
+    const [x, y] = stickAxes(-500, -500);
+    expect(x).toBe(y);
+    expect(Math.hypot(x, y)).toBeLessThanOrEqual(32768);
+  });
+
+  it('combines every finger into one controller state', () => {
+    const s = touchState([
+      { kind: 'button', mask: Button.CROSS },
+      { kind: 'trigger', side: 'r2' },
+      { kind: 'dpad', x: 0, y: 1 },
+      { kind: 'stick', side: 'left', dx: -STICK_RADIUS_PX, dy: 0 },
+      { kind: 'stick', side: 'right', dx: 0, dy: -STICK_RADIUS_PX },
+    ]);
+    expect(s).toEqual({ buttons: Button.CROSS | Button.DPAD_DOWN, l2: 0, r2: 255, leftX: -32767, leftY: 0, rightX: 0, rightY: -32767 });
+    expect(touchState([])).toEqual(IDLE_STATE);
   });
 });

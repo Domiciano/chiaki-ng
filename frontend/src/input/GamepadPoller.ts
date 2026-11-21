@@ -74,6 +74,7 @@ export class GamepadPoller {
   private padId: string | null = null;
   deadzone: number;
   private mode: InputMode;
+  private touch: ControllerState = IDLE_STATE;
 
   constructor(private opts: PollerOptions) {
     this.deadzone = opts.deadzone ?? DEFAULT_DEADZONE;
@@ -84,7 +85,13 @@ export class GamepadPoller {
     };
   }
 
-  /** Gamepad mode ignores the keyboard; keyboard mode ignores the gamepad. */
+  /** On-screen controls (touch mode): sent on the event, like the keyboard. */
+  setTouchState(state: ControllerState) {
+    this.touch = state;
+    if (this.mode === 'touch') this.sample(performance.now());
+  }
+
+  /** Each mode ignores the other inputs (gamepad, keyboard, touch). */
   setMode(mode: InputMode) {
     this.mode = mode;
     this.keyboard.setEnabled(mode === 'keyboard');
@@ -140,7 +147,8 @@ export class GamepadPoller {
       this.opts.onPadChange?.(pad ? { id: pad.id, standard: pad.mapping === 'standard', canVibrate: canVibrate(pad) } : null);
     }
     if (this.paused) return;
-    const raw = this.mode === 'keyboard' ? this.keyboard.state() : pad ? mapGamepad(pad, this.deadzone) : IDLE_STATE;
+    const raw =
+      this.mode === 'keyboard' ? this.keyboard.state() : this.mode === 'touch' ? this.touch : pad ? mapGamepad(pad, this.deadzone) : IDLE_STATE;
     const { state, action } = this.combos.process(raw, now);
     if (action) this.opts.onCombo?.(action);
     if (!statesEqual(state, this.last) || now - this.lastSent >= KEEPALIVE_MS) this.sendState(state, now);

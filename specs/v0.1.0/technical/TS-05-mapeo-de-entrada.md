@@ -43,7 +43,7 @@ El control se empareja por Bluetooth **con el equipo donde corre el navegador**,
 
 **Gatillos:** `buttons[6|7].value` en `[0, 1]` pasa a `uint8` (0..255).
 
-**Modo de entrada:** un interruptor "Mando / Teclado" en la barra del stream elige una sola fuente: en modo mando solo cuenta el gamepad y el teclado no se captura (ni `preventDefault`); en modo teclado solo cuenta el teclado. Se guarda en `localStorage` (`inputMode`, por defecto `gamepad`). En modo mando sin gamepad detectado, el botón lleva un punto de aviso.
+**Modo de entrada:** el botón de entrada de la barra del stream rota entre Mando, Teclado y Táctil y elige una sola fuente: en modo mando solo cuenta el gamepad y el teclado no se captura (ni `preventDefault`); en modo teclado solo cuenta el teclado; en modo táctil solo los controles en pantalla. Se guarda en `localStorage` (`inputMode`: `gamepad`, `keyboard` o `touch`; por defecto `gamepad`). En modo mando sin gamepad detectado, el botón lleva un punto de aviso.
 
 **Teclado** (`keyboardFallback`, en modo teclado). Las teclas se reconocen por su posición física (`KeyboardEvent.code`), sin importar la distribución del teclado:
 
@@ -62,6 +62,14 @@ El control se empareja por Bluetooth **con el equipo donde corre el navegador**,
 - Los sticks van al máximo en la dirección pulsada, y en diagonal se normalizan al círculo unidad. Dos teclas opuestas se anulan.
 - No se envía nada mientras el foco está en un campo de texto (PIN, teclado en pantalla) ni con `Ctrl`, `Alt` o `Cmd` pulsados, para no robar atajos del navegador.
 - El botón PS también está en la barra de herramientas del stream.
+
+**Táctil** (`TouchControls` + `touchControls.ts`, en modo táctil, FS-05 R5). Una capa transparente sobre la imagen con Pointer Events y `setPointerCapture`: cada dedo es un control y el estado es la unión de todos (`touchState`), enviado en el mismo evento, como el teclado.
+
+- Botones fijos (L1, R1, △○✕□, Create, Options, Panel = `TOUCHPAD`, L3, R3); L2 y R2 van a 255 mientras se tocan.
+- Cruceta: la posición del dedo dentro del círculo, en 8 sectores de 45° (las diagonales pulsan dos direcciones), sin dirección en el 25 % central; se puede deslizar sin levantar el dedo.
+- Sticks flotantes: un dedo fuera de los botones en la mitad izquierda es el stick izquierdo; en la derecha, el derecho. Desviación completa a 50 px del punto de apoyo, recortada al círculo. Un solo dedo por stick.
+- Gestos: la capa tiene `touch-action: none` y `preventDefault` en `touchstart`/`touchmove` (no pasivos), sin selección ni menú de pulsación larga. Durante la sesión, además, el `viewport` lleva `maximum-scale=1, user-scalable=no` y se cancelan `gesturestart`/`gesturechange` de WebKit y los `touchmove` de dos dedos, porque Safari de iOS ignora `user-scalable=no`. Al salir del stream se restaura el `viewport`.
+- Al quitar la capa (cambio de modo o fin de sesión) se manda el estado vacío.
 
 **Rumble:** al recibir `rumble {left, right}` por `control`, se llama a:
 

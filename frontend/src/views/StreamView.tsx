@@ -11,7 +11,9 @@ import { unlockIceInterfaces } from '../rtc/iceUnlock';
 import { useSignal } from '../signal/context';
 import { Icon, type IconName } from '../components/Icons';
 import { SignalError } from '../signal/SignalClient';
-import { loadPrefs, savePrefs, type InputMode } from '../prefs';
+import TouchControls from '../components/TouchControls';
+import type { ControllerState } from '../input/inputCodec';
+import { INPUT_MODES, loadPrefs, savePrefs, type InputMode } from '../prefs';
 import type { BridgeStats, ControlIn, EndedUsage, Network, SessionState } from '../types/protocol';
 import { formatBytes, formatDuration } from '../format';
 
@@ -20,6 +22,45 @@ export const WEBRTC_TIMEOUT_MS = 15000; // FS-04 A4
 export const TOOLBAR_IDLE_MS = 10000;
 
 type Phase = SessionState | 'starting' | 'failed';
+
+/** Toolbar input button: gamepad -> keyboard -> touch -> gamepad (FS-05 R5). */
+export const INPUT_MODE_UI: Record<InputMode, { icon: IconName; label: string; next: string }> = {
+  gamepad: { icon: 'gamepad', label: 'Mando', next: 'el teclado' },
+  keyboard: { icon: 'keyboard', label: 'Teclado', next: 'los controles táctiles' },
+  touch: { icon: 'touch', label: 'Táctil', next: 'el mando' },
+};
+
+export function nextInputMode(m: InputMode): InputMode {
+  return INPUT_MODES[(INPUT_MODES.indexOf(m) + 1) % INPUT_MODES.length]!;
+}
+
+/**
+ * During a session the page never zooms or scrolls: iOS ignores `user-scalable=no` in the
+ * viewport, so pinch (`gesture*`, WebKit) and two-finger moves are cancelled by hand.
+ */
+function useNoZoom() {
+  useEffect(() => {
+    const meta = document.querySelector('meta[name="viewport"]');
+    const before = meta?.getAttribute('content') ?? null;
+    meta?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
+    const block = (e: Event) => e.preventDefault();
+    const multi = (e: TouchEvent) => {
+      if (e.touches.length > 1) e.preventDefault();
+    };
+    const opts = { passive: false } as const;
+    document.addEventListener('gesturestart', block, opts);
+    document.addEventListener('gesturechange', block, opts);
+    document.addEventListener('gestureend', block, opts);
+    document.addEventListener('touchmove', multi, opts);
+    return () => {
+      if (meta && before !== null) meta.setAttribute('content', before);
+      document.removeEventListener('gesturestart', block);
+      document.removeEventListener('gesturechange', block);
+      document.removeEventListener('gestureend', block);
+      document.removeEventListener('touchmove', multi);
+    };
+  }, []);
+}
 
 function ToolButton(props: { icon: IconName; label: string; onClick: () => void; active?: boolean; warn?: boolean; className?: string; title?: string }) {
   return (
@@ -119,8 +160,11 @@ export default function StreamView() {
     [signal, navigate],
   );
 
+  useNoZoom();
+  const onTouchState = useCallback((s: ControllerState) => pollerRef.current?.setTouchState(s), []);
+
   const toggleInputMode = () => {
-    const next: InputMode = inputMode === 'gamepad' ? 'keyboard' : 'gamepad';
+    const next = nextInputMode(inputMode);
     setInputMode(next);
     savePrefs({ ...loadPrefs(), inputMode: next });
     pollerRef.current?.setMode(next);
@@ -307,6 +351,8 @@ export default function StreamView() {
 
         {showStats && !over && <StatsOverlay bridge={bridgeStats} client={clientStats} latency={{ mode: peerRef.current?.latencyMode ?? 'balanced', inputIntervalMs: pollerRef.current?.intervalMs ?? null }} />}
 
+        {phase === 'streaming' && inputMode === 'touch' && <TouchControls onState={onTouchState} />}
+
         {(phase === 'starting' || phase === 'connecting') && <div className="stream-status">Conectando con la consola…</div>}
         {phase === 'streaming' && needsTap && (
           <button className="tap-to-play" onClick={play}>
@@ -336,16 +382,18 @@ export default function StreamView() {
           }}
         />
         <ToolButton
-          icon={inputMode === 'gamepad' ? 'gamepad' : 'keyboard'}
-          label={inputMode === 'gamepad' ? 'Mando' : 'Teclado'}
-          active={inputMode === 'gamepad'}
+          icon={INPUT_MODE_UI[inputMode].icon}
+          label={INPUT_MODE_UI[inputMode].label}
+          active={inputMode !== 'keyboard'}
           warn={inputMode === 'gamepad' && !pad}
           title={
             inputMode === 'gamepad'
               ? pad
-                ? `Solo mando (${pad.id.slice(0, 40)}${pad.standard ? '' : ', mapeo no estándar'}${pad.canVibrate ? '' : ', este navegador no lo hace vibrar'}). Toca para usar el teclado`
-                : 'Solo mando, pero no se detecta ninguno: pulsa un botón del mando. Toca para usar el teclado'
-              : 'Solo teclado. Toca para usar el mando'
+                ? `Solo mando (${pad.id.slice(0, 40)}${pad.standard ? '' : ', mapeo no estándar'}${pad.canVibrate ? '' : ', este navegador no lo hace vibrar'}). Toca para usar ${INPUT_MODE_UI.gamepad.next}`
+                : `Solo mando, pero no se detecta ninguno: pulsa un botón del mando. Toca para usar ${INPUT_MODE_UI.gamepad.next}`
+              : inputMode === 'keyboard'
+                ? `Solo teclado. Toca para usar ${INPUT_MODE_UI.keyboard.next}`
+                : `Controles táctiles en pantalla. Toca para usar ${INPUT_MODE_UI.touch.next}`
           }
           onClick={toggleInputMode}
         />

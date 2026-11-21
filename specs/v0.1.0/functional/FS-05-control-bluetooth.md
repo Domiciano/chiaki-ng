@@ -38,6 +38,7 @@ Jugador.
 - **R2:** PS + Options y PS + Create mantenidos 1 s son atajos locales y no se envían al PS5 (TS-05).
 - **R3:** en v0.1.0 no hay giroscopio, touchpad (salvo el clic), gatillos adaptativos ni luz: llegan en v0.3.0 por WebHID ([FS-09](../../v0.3.0/functional/FS-09-retroalimentacion-dualsense.md)), que solo existe en Chrome y Edge de escritorio (Windows, macOS, ChromeOS). En el iPhone, el iPad y Android los gatillos adaptativos no son posibles desde el navegador.
 - **R4:** los juegos de PS5 no mandan rumble clásico al DualSense: mandan la vibración como audio háptico. El puente la convierte en rumble ([TS-05](../technical/TS-05-mapeo-de-entrada.md#vibración-de-los-juegos-de-ps5)), así que el control vibra en los juegos de PS5 y de PS4, si el navegador tiene `vibrationActuator`. La intensidad se elige en Ajustes ([FS-06](FS-06-ajustes.md)), con un botón "Probar vibración" que dice si el navegador puede hacer vibrar el mando. **iPhone y iPad no lo permiten en ningún navegador** (WebKit no implementa `vibrationActuator` en iOS, aunque sí en Safari de Mac); funciona en Chrome y Edge de Android, Windows y Mac. En iOS lo resuelve la cáscara nativa de v0.5.0 ([FS-14](../../v0.5.0/functional/FS-14-app-ios.md)).
+- **R5:** sin mando ni teclado, el botón de entrada de la barra del stream tiene un tercer estado, **Táctil** (Mando → Teclado → Táctil → Mando): un mando transparente sobre la imagen con L1/L2/R1/R2, cruceta, △○✕□, Create, Options, Panel (clic del panel táctil), L3 y R3. Los sticks son flotantes: un dedo en cualquier otro punto de la mitad izquierda es el stick izquierdo, en la mitad derecha el derecho, con centro donde se apoya. Varios dedos a la vez. Tocar los controles no cuenta como actividad para la barra plegable (FS-04 R6). Durante la sesión la página no hace zoom ni se desplaza con ningún gesto.
 
 ## Criterios de aceptación
 
@@ -50,6 +51,8 @@ Jugador.
 - **CA-05.5** Dado un control desconectado a mitad de partida, entonces el PS5 no queda con ningún botón o stick pegado.
 - **CA-05.6** Dado un DS4 por Bluetooth, entonces CA-05.1 y CA-05.2 también se cumplen.
 - **CA-05.7** Sin control, las flechas, `Enter`, `Backspace`, `Esc` y `Tab` permiten navegar el menú del PS5.
+- **CA-05.11** Dado el modo Táctil en un iPhone, cuando el jugador mantiene ✕ y mueve el stick izquierdo con otro dedo, entonces el PS5 recibe las dos entradas a la vez, y al soltar no queda nada pulsado.
+- **CA-05.12** Dada una sesión en el iPhone o el iPad, cuando el jugador pellizca, toca dos veces o desliza sobre la imagen o los controles, entonces la página no hace zoom ni se desplaza.
 - **CA-05.8** Dado un control reconocido, la latencia de entrada agregada por el navegador y el puente es menor de 10 ms en LAN (medida en el spike con marcas de tiempo en el puente).
 
 ## Fuera de alcance
