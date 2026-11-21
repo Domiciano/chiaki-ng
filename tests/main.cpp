@@ -3,6 +3,7 @@
 
 #include "desktopimport.hpp"
 #include "h264.hpp"
+#include "hapticsrumble.hpp"
 #include "hex.hpp"
 #include "hoststore.hpp"
 #include "inputcodec.hpp"
@@ -316,6 +317,54 @@ static void TestHostList()
 	CHECK(silent.dump().find("registKey") == std::string::npos && silent.dump().find("morning") == std::string::npos);
 }
 
+static std::vector<uint8_t> HapticPacket(int16_t l, int16_t r, size_t frames = 30)
+{
+	std::vector<uint8_t> b(frames * 4);
+	for(size_t i = 0; i < frames; i++)
+	{
+		int16_t a = (i % 2) ? l : static_cast<int16_t>(-l), c = (i % 2) ? r : static_cast<int16_t>(-r);
+		std::memcpy(&b[i * 4], &a, 2);
+		std::memcpy(&b[i * 4 + 2], &c, 2);
+	}
+	return b;
+}
+
+static void TestHaptics()
+{
+	bridge::HapticsRumble h;
+	auto loud = HapticPacket(8000, 2000), quiet = HapticPacket(10, 10);
+	CHECK(!h.Push(loud.data(), loud.size()));
+	CHECK(!h.Push(loud.data(), loud.size()));
+	auto lv = h.Push(loud.data(), loud.size()); // third packet: one level
+	CHECK(lv && lv->left == 62 && lv->right == 15); // 8000*2/256, 2000*2/256
+	for(int i = 0; i < 2; i++) CHECK(!h.Push(loud.data(), loud.size()));
+	CHECK(!h.Push(loud.data(), loud.size())); // unchanged: nothing sent
+	for(int i = 0; i < 2; i++) h.Push(quiet.data(), quiet.size());
+	auto off = h.Push(quiet.data(), quiet.size()); // below the threshold: stop
+	CHECK(off && off->left == 0 && off->right == 0);
+	h.SetMultiplier(0.5f);
+	for(int i = 0; i < 2; i++) h.Push(loud.data(), loud.size());
+	auto half = h.Push(loud.data(), loud.size());
+	CHECK(half && half->left == 31);
+	CHECK(!h.Push(loud.data(), 3)); // malformed size ignored
+	auto huge = HapticPacket(32767, 32767);
+	h.SetMultiplier(1.0f);
+	for(int i = 0; i < 2; i++) h.Push(huge.data(), huge.size());
+	auto max = h.Push(huge.data(), huge.size());
+	CHECK(max && max->left == 255 && max->right == 255);
+}
+
+static void TestLatencyMode()
+{
+	bridge::StreamSettings s;
+	CHECK(s.latency_mode == "low");
+	CHECK(!bridge::SettingsFromJson(json{{"latencyMode", "smooth"}}, s));
+	CHECK(s.latency_mode == "smooth");
+	CHECK(bridge::SettingsFromJson(json{{"latencyMode", "fast"}}, s).has_value());
+	CHECK(s.latency_mode == "smooth");
+	CHECK(bridge::SettingsToJson(s)["latencyMode"] == "smooth");
+}
+
 int main()
 {
 	struct { const char *name; void (*fn)(); } tests[] = {
@@ -326,6 +375,8 @@ int main()
 		{"settings", TestSettings},
 		{"settings_per_host", TestSettingsPerHost},
 		{"usage", TestUsage},
+		{"haptics", TestHaptics},
+		{"latency_mode", TestLatencyMode},
 		{"h264", TestH264},
 		{"tailscale_path", TestTailscalePath},
 		{"qt_bytearray", TestQtByteArray},

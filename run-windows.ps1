@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 # Runs chiaki-web-bridge natively on Windows (T-26 option B) with the Tailscale profile (TS-06).
-# Usage: powershell -ExecutionPolicy Bypass -File web\bridge\run-windows.ps1
+# Usage: powershell -ExecutionPolicy Bypass -File run-windows.ps1 (normally started by ..\stream-web\start-windows.ps1)
 param(
 	[string]$DataDir = "$env:LOCALAPPDATA\chiaki-web\data",
 	[string]$ManualHosts = "192.168.1.2",

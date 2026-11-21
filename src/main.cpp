@@ -81,7 +81,7 @@ int main(int argc, char **argv)
 		else if(!std::strcmp(argv[i], "--help") || !std::strcmp(argv[i], "-h"))
 		{
 			std::printf("Usage: chiaki-web-bridge [--import-desktop] [--version]\n"
-				"Configuration via BRIDGE_* environment variables (web/specs/v0.1.0/technical/TS-02).\n");
+				"Configuration via BRIDGE_* environment variables (stream-web: specs/v0.1.0/technical/TS-02).\n");
 			return 0;
 		}
 	}

@@ -18,6 +18,7 @@ struct StreamSettings
 	std::string resolution = "720p"; // 360p, 540p, 720p, 1080p
 	int fps = 60;                    // 30, 60
 	int bitrate_kbps = 0;            // 0 = automatic (preset), else 2000..50000
+	std::string latency_mode = "low"; // "low" (playout-delay 0, TS-13) or "smooth"
 
 	ChiakiConnectVideoProfile VideoProfile() const;
 };

@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #include "webrtcpeer.hpp"
 
+#include <cstdlib>
+
 #include <random>
 #include <sstream>
 #include <vector>
 
 namespace bridge {
+
+static const char *const kPlayoutDelayUri = "http://www.webrtc.org/experiments/rtp-hdrext/playout-delay";
+static constexpr int kPlayoutDelayExtId = 6;
 
 static constexpr int VIDEO_PT = 96;
 static constexpr int AUDIO_PT = 111;
@@ -98,6 +103,8 @@ void WebRtcPeer::Start()
 		vdesc.addH264Codec(pt, "profile-level-id=" + p + ";packetization-mode=1;level-asymmetry-allowed=1");
 		video_pts.emplace_back(pt++, p);
 	}
+	if(options.zero_playout_delay)
+		vdesc.addExtMap(rtc::Description::Entry::ExtMap(kPlayoutDelayExtId, kPlayoutDelayUri));
 	vdesc.addSSRC(video_ssrc, cname, "chiaki", "video");
 	video = pc->addTrack(vdesc);
 	video_cfg = std::make_shared<rtc::RtpPacketizationConfig>(video_ssrc, cname, VIDEO_PT, rtc::H264RtpPacketizer::ClockRate);
@@ -164,8 +171,25 @@ void WebRtcPeer::SetRemoteAnswer(const std::string &sdp)
 	// Send with the first video payload type the browser accepted ("m=video <port> <proto> <pt> ...").
 	std::istringstream lines(sdp);
 	std::string line;
+	bool in_video = false;
 	while(std::getline(lines, line))
 	{
+		if(!line.empty() && line.back() == '\r')
+			line.pop_back();
+		if(line.rfind("m=", 0) == 0)
+			in_video = line.rfind("m=video ", 0) == 0;
+		// playout-delay accepted for the video: write min = max = 0 in every packet (TS-13).
+		if(in_video && options.zero_playout_delay && line.rfind("a=extmap:", 0) == 0 && line.find(kPlayoutDelayUri) != std::string::npos)
+		{
+			int id = std::atoi(line.c_str() + 9);
+			if(id > 0 && id <= 14)
+			{
+				video_cfg->playoutDelayId = static_cast<uint8_t>(id);
+				video_cfg->playoutDelayMin = 0;
+				video_cfg->playoutDelayMax = 0;
+				playout_delay_active = true;
+			}
+		}
 		if(line.rfind("m=video ", 0) != 0)
 			continue;
 		std::istringstream f(line);
@@ -178,7 +202,6 @@ void WebRtcPeer::SetRemoteAnswer(const std::string &sdp)
 				video_cfg->payloadType = static_cast<uint8_t>(pt);
 				negotiated_profile = profile;
 			}
-		break;
 	}
 	pc->setRemoteDescription(rtc::Description(sdp, rtc::Description::Type::Answer));
 }

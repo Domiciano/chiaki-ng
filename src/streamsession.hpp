@@ -7,6 +7,7 @@
 #include "settingsstore.hpp"
 #include "tailscale.hpp"
 #include "usagestore.hpp"
+#include "hapticsrumble.hpp"
 #include "webrtcpeer.hpp"
 
 #include <chiaki/session.h>
@@ -60,6 +61,9 @@ private:
 	bool session_started = false;
 	std::string host_address;
 	ChiakiConnectVideoProfile profile = {};
+	bool zero_playout_delay = true;
+	HapticsRumble haptics;
+	std::mutex haptics_mutex;
 
 	std::mutex peer_mutex;
 	std::unique_ptr<WebRtcPeer> peer;
@@ -96,6 +100,7 @@ private:
 	static void AudioHeaderCb(ChiakiAudioHeader *header, void *user);
 	static void AudioFrameCb(uint8_t *buf, size_t size, void *user);
 	static void EventCb(ChiakiEvent *event, void *user);
+	static void HapticsFrameCb(uint8_t *buf, size_t size, void *user);
 };
 
 } // namespace bridge

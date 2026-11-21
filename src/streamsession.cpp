@@ -51,6 +51,7 @@ bool StreamSession::Start(const RegisteredHost &host, const std::string &address
 {
 	host_address = address;
 	profile = settings.VideoProfile();
+	zero_playout_delay = settings.latency_mode != "smooth";
 
 	ChiakiConnectInfo info = {};
 	info.ps5 = host.IsPs5();
@@ -85,6 +86,11 @@ bool StreamSession::Start(const RegisteredHost &host, const std::string &address
 	audio_sink.header_cb = AudioHeaderCb;
 	audio_sink.frame_cb = AudioFrameCb;
 	chiaki_session_set_audio_sink(&session, &audio_sink);
+	// PS5 games vibrate through haptic audio, converted to rumble (TS-05, FS-05 R4).
+	ChiakiAudioSink haptics_sink = {};
+	haptics_sink.user = this;
+	haptics_sink.frame_cb = HapticsFrameCb;
+	chiaki_session_set_haptics_sink(&session, &haptics_sink);
 	chiaki_session_set_video_sample_cb(&session, VideoCb, this);
 	chiaki_session_set_event_cb(&session, EventCb, this);
 
@@ -96,8 +102,8 @@ bool StreamSession::Start(const RegisteredHost &host, const std::string &address
 		return false;
 	}
 	session_started = true;
-	CHIAKI_LOGI(log, "Session started with %s (%ux%u@%u, %u kbps)", host_address.c_str(),
-		profile.width, profile.height, profile.max_fps, profile.bitrate);
+	CHIAKI_LOGI(log, "Session started with %s (%ux%u@%u, %u kbps, latency %s)", host_address.c_str(),
+		profile.width, profile.height, profile.max_fps, profile.bitrate, zero_playout_delay ? "low" : "smooth");
 	if(events.on_state)
 		events.on_state("connecting");
 	stats_thread = std::thread(&StreamSession::StatsLoop, this);
@@ -117,6 +123,7 @@ void StreamSession::CreatePeer(const std::string &profile_level_id)
 {
 	PeerOptions opts = peer_options;
 	opts.h264_profile_level_id = profile_level_id;
+	opts.zero_playout_delay = zero_playout_delay;
 	PeerCallbacks cb;
 	cb.on_local_description = [this](const std::string &type, const std::string &sdp) {
 		if(events.on_local_description)
@@ -194,6 +201,8 @@ void StreamSession::OnRemoteAnswer(const std::string &sdp)
 		CHIAKI_LOGW(log, "Browser rejected the H.264 video track (no offered profile accepted)");
 	else
 		CHIAKI_LOGI(log, "Browser accepted H.264 profile-level-id=%s", peer->NegotiatedProfile().c_str());
+	if(zero_playout_delay)
+		CHIAKI_LOGI(log, "playout-delay 0/0 %s", peer->PlayoutDelayActive() ? "active" : "not accepted by the browser");
 }
 
 void StreamSession::OnRemoteCandidate(const std::string &candidate, const std::string &mid)
@@ -264,6 +273,7 @@ void StreamSession::StatsLoop()
 			{"type", "stats"},
 			{"fps", df},
 			{"bitrateKbps", db * 8 / 1000},
+			{"targetKbps", profile.bitrate},
 			{"framesLost", stat_frames_lost.load()},
 			{"sessionBytes", wire_down.load() + wire_up.load()},
 			{"width", profile.width},
@@ -379,8 +389,22 @@ void StreamSession::EventCb(ChiakiEvent *event, void *user)
 				self->events.on_pin_request(event->login_pin_request.pin_incorrect);
 			break;
 		case CHIAKI_EVENT_RUMBLE:
-			send_control({{"type", "rumble"}, {"left", event->rumble.left}, {"right", event->rumble.right}});
+			send_control({{"type", "rumble"}, {"left", event->rumble.left}, {"right", event->rumble.right}, {"source", "rumble"}});
 			break;
+		case CHIAKI_EVENT_HAPTIC_INTENSITY:
+		{
+			float m = 1.0f;
+			switch(event->intensity)
+			{
+				case Off: m = 0.0f; break;
+				case Weak: m = 0.33f; break;
+				case Medium: m = 0.5f; break;
+				default: m = 1.0f; break;
+			}
+			std::lock_guard<std::mutex> lock(self->haptics_mutex);
+			self->haptics.SetMultiplier(m);
+			break;
+		}
 		case CHIAKI_EVENT_KEYBOARD_OPEN:
 			send_control({{"type", "keyboard.open"}, {"text", event->keyboard.text_str ? event->keyboard.text_str : ""}});
 			break;
@@ -403,6 +427,22 @@ void StreamSession::EventCb(ChiakiEvent *event, void *user)
 		default:
 			break;
 	}
+}
+
+void StreamSession::HapticsFrameCb(uint8_t *buf, size_t size, void *user)
+{
+	auto self = static_cast<StreamSession *>(user);
+	std::optional<RumbleLevel> level;
+	{
+		std::lock_guard<std::mutex> lock(self->haptics_mutex);
+		level = self->haptics.Push(buf, size);
+	}
+	if(!level)
+		return;
+	nlohmann::json j = {{"type", "rumble"}, {"left", level->left}, {"right", level->right}, {"source", "haptics"}};
+	std::lock_guard<std::mutex> lock(self->peer_mutex);
+	if(self->peer)
+		self->peer->SendControl(j.dump());
 }
 
 } // namespace bridge

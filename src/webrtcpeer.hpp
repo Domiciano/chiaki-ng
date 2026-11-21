@@ -26,6 +26,7 @@ struct PeerOptions
 	uint16_t port_min = 50000;
 	uint16_t port_max = 50100;
 	std::string h264_profile_level_id = "42e01f";
+	bool zero_playout_delay = true; // latencyMode "low": render each frame as soon as decoded (TS-13)
 };
 
 struct PeerCallbacks
@@ -60,6 +61,8 @@ public:
 	bool MediaOpen() const { return video_open.load(); }
 	// profile-level-id the browser accepted, after SetRemoteAnswer; empty if it rejected the video.
 	const std::string &NegotiatedProfile() const { return negotiated_profile; }
+	// True if the browser accepted the playout-delay extension and it is being written.
+	bool PlayoutDelayActive() const { return playout_delay_active; }
 	std::optional<std::chrono::milliseconds> Rtt();
 	// Address of the remote ICE candidate in use (the client's Tailscale IP).
 	std::optional<std::string> RemoteAddress();
@@ -76,6 +79,7 @@ private:
 	uint32_t audio_ts = 0;
 	std::vector<std::pair<int, std::string>> video_pts; // offered H.264 payload type -> profile-level-id
 	std::string negotiated_profile;                     // empty if the browser rejected the video
+	bool playout_delay_active = false;
 	std::mutex send_mutex;
 
 	std::string RewriteCandidate(const std::string &candidate) const;
