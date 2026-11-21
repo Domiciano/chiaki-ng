@@ -117,30 +117,34 @@ html:has(.app-stream), html:has(.app-stream) body { background: #000; }
 .touch-controls { position: absolute; inset: 0; z-index: 2; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; --tc-line: #ffffff59; --tc-fill: #ffffff0f; --tc-on: #2f81f766; }
 .tc-btn { position: absolute; display: flex; align-items: center; justify-content: center; border: 1.5px solid var(--tc-line); background: var(--tc-fill); color: #ffffffa6; font: 600 13px/1 system-ui, sans-serif; border-radius: 12px; }
 .tc-btn.on, .tc-arrow.on { background: var(--tc-on); border-color: #2f81f7cc; color: #fff; }
-.tc-shoulder { width: 64px; height: 38px; }
-.tc-l2 { left: calc(16px + env(safe-area-inset-left)); bottom: 230px; }
-.tc-l1 { left: calc(16px + env(safe-area-inset-left)); bottom: 184px; }
-.tc-r2 { right: calc(16px + env(safe-area-inset-right)); bottom: 230px; }
-.tc-r1 { right: calc(16px + env(safe-area-inset-right)); bottom: 184px; }
-.tc-dpad { position: absolute; left: calc(16px + env(safe-area-inset-left)); bottom: 24px; width: 144px; height: 144px; border-radius: 50%; }
-.tc-arrow { position: absolute; width: 46px; height: 46px; border: 1.5px solid var(--tc-line); background: var(--tc-fill); border-radius: 10px; pointer-events: none; }
-.tc-arrow::after { content: ''; position: absolute; inset: 0; margin: auto; width: 0; height: 0; border: 7px solid transparent; }
-.tc-arrow.up { left: 49px; top: 0; } .tc-arrow.up::after { border-bottom-color: #ffffffa6; transform: translateY(-3px); }
-.tc-arrow.down { left: 49px; bottom: 0; } .tc-arrow.down::after { border-top-color: #ffffffa6; transform: translateY(3px); }
-.tc-arrow.left { top: 49px; left: 0; } .tc-arrow.left::after { border-right-color: #ffffffa6; transform: translateX(-3px); }
-.tc-arrow.right { top: 49px; right: 0; } .tc-arrow.right::after { border-left-color: #ffffffa6; transform: translateX(3px); }
-.tc-face { position: absolute; right: calc(16px + env(safe-area-inset-right)); bottom: 24px; width: 144px; height: 144px; }
-.tc-round { width: 48px; height: 48px; border-radius: 50%; font-size: 20px; }
-.tc-round.top { left: 48px; top: 0; } .tc-round.bottom { left: 48px; bottom: 0; }
-.tc-round.left { left: 0; top: 48px; } .tc-round.right { right: 0; top: 48px; }
-.tc-center { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.tc-row { display: flex; gap: 8px; }
-.tc-small { position: static; min-width: 44px; height: 34px; padding: 0 8px; font-size: 11px; border-radius: 17px; }
-.tc-pad { min-width: 64px; border-radius: 8px; }
-/* narrow screens (phone in portrait): the centre buttons go above the D-pad and face buttons */
-@media (max-width: 600px) { .tc-center { bottom: 184px; } }
-.tc-stick { position: absolute; border-radius: 50%; border: 1.5px solid var(--tc-line); background: var(--tc-fill); pointer-events: none; display: flex; align-items: center; justify-content: center; }
-.tc-knob { width: 44px; height: 44px; border-radius: 50%; background: #ffffff40; border: 1.5px solid #ffffff80; }
+/* Bottom to top on each side: stick (120), D-pad / face buttons (108), L1/R1, L2/R2. */
+.touch-controls { --tc-x: calc(16px + env(safe-area-inset-left)); --tc-xr: calc(16px + env(safe-area-inset-right)); }
+.tc-shoulder { width: 72px; height: 36px; }
+.tc-l1 { left: calc(var(--tc-x) + 24px); bottom: 268px; }
+.tc-l2 { left: calc(var(--tc-x) + 24px); bottom: 312px; }
+.tc-r1 { right: calc(var(--tc-xr) + 24px); bottom: 268px; }
+.tc-r2 { right: calc(var(--tc-xr) + 24px); bottom: 312px; }
+.tc-stick { position: absolute; bottom: 20px; width: 120px; height: 120px; border-radius: 50%; border: 1.5px solid var(--tc-line); background: var(--tc-fill); display: flex; align-items: center; justify-content: center; }
+.tc-leftstick { left: var(--tc-x); }
+.tc-rightstick { right: var(--tc-xr); }
+.tc-stick.on { border-color: #2f81f7cc; }
+.tc-knob { width: 52px; height: 52px; border-radius: 50%; background: #ffffff33; border: 1.5px solid #ffffff80; pointer-events: none; }
+.tc-stick.on .tc-knob { background: var(--tc-on); border-color: #2f81f7; }
+.tc-dpad { position: absolute; left: calc(var(--tc-x) + 6px); bottom: 150px; width: 108px; height: 108px; border-radius: 50%; }
+.tc-arrow { position: absolute; width: 36px; height: 36px; border: 1.5px solid var(--tc-line); background: var(--tc-fill); border-radius: 8px; pointer-events: none; }
+.tc-arrow::after { content: ''; position: absolute; inset: 0; margin: auto; width: 0; height: 0; border: 6px solid transparent; }
+.tc-arrow.up { left: 36px; top: 0; } .tc-arrow.up::after { border-bottom-color: #ffffffa6; transform: translateY(-3px); }
+.tc-arrow.down { left: 36px; bottom: 0; } .tc-arrow.down::after { border-top-color: #ffffffa6; transform: translateY(3px); }
+.tc-arrow.left { top: 36px; left: 0; } .tc-arrow.left::after { border-right-color: #ffffffa6; transform: translateX(-3px); }
+.tc-arrow.right { top: 36px; right: 0; } .tc-arrow.right::after { border-left-color: #ffffffa6; transform: translateX(3px); }
+.tc-face { position: absolute; right: calc(var(--tc-xr) + 6px); bottom: 150px; width: 108px; height: 108px; }
+.tc-round { width: 38px; height: 38px; border-radius: 50%; font-size: 17px; }
+.tc-round.top { left: 35px; top: 0; } .tc-round.bottom { left: 35px; bottom: 0; }
+.tc-round.left { left: 0; top: 35px; } .tc-round.right { right: 0; top: 35px; }
+.tc-center { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.tc-row { display: flex; gap: 6px; }
+.tc-small { position: static; min-width: 46px; height: 32px; padding: 0 6px; font-size: 11px; border-radius: 16px; }
+.tc-pad { min-width: 98px; border-radius: 8px; }
 
 .stats-overlay { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); background: #000b; padding: 8px 10px; border-radius: 8px; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; pointer-events: none; }
 .stream-status { position: absolute; color: var(--muted); }

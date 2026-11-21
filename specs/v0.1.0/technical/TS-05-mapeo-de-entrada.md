@@ -67,7 +67,8 @@ El control se empareja por Bluetooth **con el equipo donde corre el navegador**,
 
 - Botones fijos (L1, R1, △○✕□, Create, Options, Panel = `TOUCHPAD`, L3, R3); L2 y R2 van a 255 mientras se tocan.
 - Cruceta: la posición del dedo dentro del círculo, en 8 sectores de 45° (las diagonales pulsan dos direcciones), sin dirección en el 25 % central; se puede deslizar sin levantar el dedo.
-- Sticks flotantes: un dedo fuera de los botones en la mitad izquierda es el stick izquierdo; en la derecha, el derecho. Desviación completa a 50 px del punto de apoyo, recortada al círculo. Un solo dedo por stick.
+- Disposición (de abajo arriba a cada lado): stick de 120 px, cruceta o △○✕□ de 108 px, L1/R1 y L2/R2; Create, Options, Panel, L3 y R3 en el centro, entre los sticks.
+- Sticks fijos: el dedo que empieza en un stick lo mueve desde su centro, aunque luego salga del círculo. Desviación completa a 50 px del centro, recortada al círculo. Un solo dedo por stick. Los toques fuera de los controles se ignoran.
 - Gestos: la capa tiene `touch-action: none` y `preventDefault` en `touchstart`/`touchmove` (no pasivos), sin selección ni menú de pulsación larga. Durante la sesión, además, el `viewport` lleva `maximum-scale=1, user-scalable=no` y se cancelan `gesturestart`/`gesturechange` de WebKit y los `touchmove` de dos dedos, porque Safari de iOS ignora `user-scalable=no`. Al salir del stream se restaura el `viewport`.
 - Al quitar la capa (cambio de modo o fin de sesión) se manda el estado vacío.
 
