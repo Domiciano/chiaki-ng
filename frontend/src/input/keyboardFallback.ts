@@ -85,16 +85,20 @@ function isTextTarget(t: EventTarget | null): boolean {
 export class KeyboardFallback {
   private pressed = new Set<string>();
   private enabled = true;
+  /** Called after a mapped key changes, so the poller sends on the event (TS-13). */
+  onChange: (() => void) | null = null;
   private onKey = (e: KeyboardEvent) => {
     if (!this.enabled || !isMappedKey(e.code)) return;
     if (e.type === 'keyup') {
-      this.pressed.delete(e.code);
+      if (this.pressed.delete(e.code)) this.onChange?.();
       return;
     }
     // Typing in a dialog (PIN, on-screen keyboard text) or a browser shortcut: not a button.
     if (isTextTarget(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault(); // Space would click the focused button, arrows would scroll
+    if (e.repeat && this.pressed.has(e.code)) return;
     this.pressed.add(e.code);
+    this.onChange?.();
   };
   private onBlur = () => this.pressed.clear();
 

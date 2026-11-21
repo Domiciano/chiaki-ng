@@ -37,7 +37,7 @@ Para cancelar: `chiaki_holepunch_main_thread_cancel`. Para cerrar: `chiaki_holep
 
 ### Tramo navegador ⇄ puente (E1)
 
-- Servicio `coturn` opcional en `web/docker-compose.yml`, con `profiles: [remote]`:
+- Servicio `coturn` opcional en `docker-compose.yml`, con `profiles: [remote]`:
 
 ```yaml
   turn:

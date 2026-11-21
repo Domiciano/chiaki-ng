@@ -17,7 +17,7 @@ Alcance: [ROADMAP](../ROADMAP.md#v020--remoto-vía-psn-opcional). Specs: FS-07, 
 | T-209 | TS-09 | Servicio `turn` (coturn) con el perfil `remote`, credenciales temporales e `ice.config` | PENDIENTE | | CA-08.3 |
 | T-210 | FS-08 | Bitrate remoto aparte en Ajustes; indicador "Relé TURN" en el overlay | PENDIENTE | | |
 | T-211 | TS-09 | Pruebas manuales E1 y E2, 30 minutos cada una | PENDIENTE | | CA-08.4 |
-| T-212 | — | Actualizar `web/README.md` (puertos del router, perfil `remote`) | PENDIENTE | | |
+| T-212 | — | Actualizar `README.md` (puertos del router, perfil `remote`) | PENDIENTE | | |
 
 ## Trazabilidad de criterios de aceptación
 
@@ -39,7 +39,7 @@ Alcance: [ROADMAP](../ROADMAP.md#v020--remoto-vía-psn-opcional). Specs: FS-07, 
 - [ ] Todos los CA de FS-07 y FS-08 verificados.
 - [ ] Sesión remota estable de 30 minutos (E1 y E2).
 - [ ] Sin tokens en el navegador ni en los logs.
-- [ ] Tag `web-v0.2.0` creado y `web/VERSION` en `0.3.0`.
+- [ ] Tag `web-v0.2.0` creado y `VERSION` en `0.3.0`.
 
 ## Bitácora
 

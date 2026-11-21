@@ -1,4 +1,4 @@
-# Hoja de ruta de chiaki-ng Web
+# Hoja de ruta de stream-web
 
 ## v0.1.0 · MVP LAN
 
@@ -29,6 +29,16 @@ Giroscopio, touchpad, gatillos adaptativos, luz y rumble completos por WebHID; m
 Criterios de salida:
 - Todos los CA de FS-09, FS-10 y FS-11 se cumplen.
 - Sin WebHID (Firefox/Safari) el juego sigue funcionando con la Gamepad API, sin errores.
+
+## v0.4.0 · PC con Sunshine
+
+El PC de casa (Windows con Sunshine) como un destino más de la app, con un segundo puente (`moonlight-web-bridge`, sobre `moonlight-common-c`) en un repositorio hermano. Ratón capturado y libre, teclado, trackpad y touch directo, además del mando. Se puede hacer antes que v0.2.0 y v0.3.0.
+
+**Puerta de viabilidad:** el spike `T-401` de [v0.4.0/devprogress.md](v0.4.0/devprogress.md): video del escritorio de Sunshine en Chrome y Safari a través del puente.
+
+Criterios de salida:
+- Todos los CA de FS-12 y FS-13 se cumplen con el Sunshine del host.
+- El PS5 sigue funcionando igual con los dos puentes corriendo.
 
 ## Más adelante (sin versión asignada)
 

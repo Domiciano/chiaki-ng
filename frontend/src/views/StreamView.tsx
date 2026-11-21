@@ -137,7 +137,7 @@ export default function StreamView() {
           setBridgeStats(m);
           break;
         case 'rumble':
-          pollerRef.current?.rumble(m.left, m.right);
+          pollerRef.current?.rumble(m.left, m.right, m.source);
           break;
         case 'keyboard.open':
         case 'keyboard.text':
@@ -166,6 +166,7 @@ export default function StreamView() {
           deadzone: loadPrefs().deadzone,
           onPadChange: setPad,
           mode: loadPrefs().inputMode,
+          vibration: loadPrefs().vibration,
           onCombo: (a) => (a === 'toggleStats' ? setShowStats((v) => !v) : setExitOpen(true)),
         });
         pollerRef.current = poller;
@@ -279,7 +280,7 @@ export default function StreamView() {
         <video ref={videoRef} className="stream-video" autoPlay playsInline muted />
         <audio ref={audioRef} autoPlay />
 
-        {showStats && !over && <StatsOverlay bridge={bridgeStats} client={clientStats} />}
+        {showStats && !over && <StatsOverlay bridge={bridgeStats} client={clientStats} latency={{ lowLatency: peerRef.current?.lowLatency ?? true, inputIntervalMs: pollerRef.current?.intervalMs ?? null }} />}
 
         {(phase === 'starting' || phase === 'connecting') && <div className="stream-status">Conectando con la consola…</div>}
         {phase === 'streaming' && needsTap && (

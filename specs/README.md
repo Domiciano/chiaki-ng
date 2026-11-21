@@ -1,4 +1,4 @@
-# Especificaciones de chiaki-ng Web
+# Especificaciones de stream-web
 
 ## Convención de versionado
 
@@ -21,6 +21,7 @@
 | [v0.1.0](v0.1.0/devprogress.md) | MVP: descubrimiento, registro, streaming, control Bluetooth, despliegue docker-compose, acceso remoto por Tailscale | FS-01..FS-06, TS-00..TS-07, TS-13 |
 | [v0.2.0](v0.2.0/devprogress.md) | (Opcional) Remoto vía PSN: login Sony, conexión por hole-punch, TURN | FS-07..FS-08, TS-08..TS-09 |
 | [v0.3.0](v0.3.0/devprogress.md) | DualSense completo, micrófono, calidad HEVC | FS-09..FS-11, TS-10..TS-12 |
+| [v0.4.0](v0.4.0/devprogress.md) | PC con Sunshine (protocolo de Moonlight): ratón, teclado y touch | FS-12..FS-13, TS-14..TS-15 |
 
 Hoja de ruta y criterios de salida: [ROADMAP.md](ROADMAP.md).
 

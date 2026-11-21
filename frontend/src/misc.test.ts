@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { isIPv4, isValidPin, isValidPsnAccountId, validateBitrate } from './validation';
 import { DEFAULT_PREFS, loadPrefs, savePrefs } from './prefs';
 import { describePath } from './components/StatsOverlay';
+import { AUTO_BITRATE, bitrateWarning, describeQuality, draftFrom } from './components/StreamSettingsFields';
+import { scaleRumble } from './input/GamepadPoller';
+import { offersZeroPlayoutDelay } from './rtc/StreamPeer';
 
 describe('validation', () => {
   it('IPv4', () => {
@@ -40,8 +43,8 @@ describe('prefs (FS-06 R1)', () => {
   it('round-trips and clamps the dead zone', () => {
     const s = mem();
     expect(loadPrefs(s)).toEqual(DEFAULT_PREFS);
-    savePrefs({ deadzone: 0.5, showStatsOnStart: true, inputMode: 'keyboard' }, s);
-    expect(loadPrefs(s)).toEqual({ deadzone: 0.3, showStatsOnStart: true, inputMode: 'keyboard' });
+    savePrefs({ deadzone: 0.5, showStatsOnStart: true, inputMode: 'keyboard', vibration: 'strong' }, s);
+    expect(loadPrefs(s)).toEqual({ deadzone: 0.3, showStatsOnStart: true, inputMode: 'keyboard', vibration: 'strong' });
   });
   it('defaults the input mode to the gamepad and ignores unknown values', () => {
     const s = mem();
@@ -60,5 +63,44 @@ describe('Tailscale path label (FS-04 R4)', () => {
     expect(describePath('direct')).toEqual({ label: 'directa', relay: false });
     expect(describePath('derp:mia')).toEqual({ label: 'relé DERP (mia)', relay: true });
     expect(describePath(undefined).relay).toBe(false);
+  });
+});
+
+describe('bitrate clarity (FS-06 R6, CA-06.9)', () => {
+  it('starts the manual value at the automatic one for the resolution', () => {
+    const d = draftFrom({ resolution: '1080p', fps: 60, bitrateKbps: 0, latencyMode: 'low' });
+    expect(d.manual).toBe(false);
+    expect(d.bitrate).toBe(15000);
+    expect(AUTO_BITRATE['720p']).toBe(10000);
+  });
+  it('warns when the manual maximum is below the automatic one (CA-06.10)', () => {
+    const d = draftFrom({ resolution: '1080p', fps: 60, bitrateKbps: 10000, latencyMode: 'low' });
+    expect(bitrateWarning(d)).toMatch(/Menos que el automático para 1080p/);
+    expect(bitrateWarning({ ...d, bitrate: 20000 })).toBeNull();
+    expect(bitrateWarning({ ...d, manual: false })).toBeNull();
+  });
+  it('describes the quality with the maximum and the priority', () => {
+    expect(describeQuality({ resolution: '1080p', fps: 60, bitrateKbps: 0, latencyMode: 'low' })).toContain('15.000');
+    expect(describeQuality({ resolution: '720p', fps: 30, bitrateKbps: 8000, latencyMode: 'smooth' })).toContain('fluidez');
+  });
+  it('fills a missing latencyMode from older bridges', () => {
+    const d = draftFrom({ resolution: '720p', fps: 60, bitrateKbps: 0 } as never);
+    expect(d.settings.latencyMode).toBe('low');
+  });
+});
+
+describe('vibration (FS-05 R4, CA-05.10)', () => {
+  it('scales and clamps by the local intensity', () => {
+    expect(scaleRumble(255, 'normal')).toBe(1);
+    expect(scaleRumble(128, 'off')).toBe(0);
+    expect(scaleRumble(102, 'weak')).toBeCloseTo(0.2);
+    expect(scaleRumble(200, 'strong')).toBe(1);
+  });
+});
+
+describe('latency mode (TS-13)', () => {
+  it('detects the playout-delay offer', () => {
+    expect(offersZeroPlayoutDelay('m=video 9 UDP/TLS/RTP/SAVPF 96\r\na=extmap:6 http://www.webrtc.org/experiments/rtp-hdrext/playout-delay\r\n')).toBe(true);
+    expect(offersZeroPlayoutDelay('m=video 9 UDP/TLS/RTP/SAVPF 96\r\n')).toBe(false);
   });
 });

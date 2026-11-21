@@ -31,9 +31,9 @@
 
 | Componente | Responsabilidad | Spec |
 |---|---|---|
-| Frontend (`web/frontend/`) | UI, Gamepad API, `RTCPeerConnection`, reproducción | [TS-04](TS-04-frontend-react.md), [TS-05](TS-05-mapeo-de-entrada.md) |
+| Frontend (`frontend/`) | UI, Gamepad API, `RTCPeerConnection`, reproducción | [TS-04](TS-04-frontend-react.md), [TS-05](TS-05-mapeo-de-entrada.md) |
 | nginx (contenedor `web`) | TLS, autenticación, estáticos, proxy de `/signal` | [TS-06](TS-06-despliegue-docker-compose.md) |
-| Puente (`web/bridge/`) | Protocolo con el PS5, persistencia de consolas, WebRTC | [TS-02](TS-02-puente-cpp.md), [TS-03](TS-03-webrtc-y-senalizacion.md) |
+| Puente (`chiaki-web-bridge/`) | Protocolo con el PS5, persistencia de consolas, WebRTC | [TS-02](TS-02-puente-cpp.md), [TS-03](TS-03-webrtc-y-senalizacion.md) |
 
 **Flujos:**
 

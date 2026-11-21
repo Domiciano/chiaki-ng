@@ -33,7 +33,7 @@ Que solo el dueño pueda usar la aplicación. Quien llega a la UI puede encender
 
 - **R1:** la señalización (`/signal`) exige las mismas credenciales que la UI.
 - **R2:** el navegador no guarda claves de registro ni tokens. Viven solo en el puente.
-- **R3:** la vista "Acerca de" muestra la versión web (`web/VERSION`) y un enlace al código fuente, como exige la AGPL-3.0.
+- **R3:** la vista "Acerca de" muestra la versión web (`VERSION`) y un enlace al código fuente, como exige la AGPL-3.0.
 - **R4:** en el perfil Tailscale ([TS-06](../technical/TS-06-despliegue-docker-compose.md#perfil-tailscale-recomendado)), el control de acceso principal es la pertenencia a la tailnet, y `auth_basic` es opcional. En ese perfil, CA-01.1 y CA-01.2 se verifican así: un dispositivo fuera de la tailnet no alcanza ni la UI ni `/signal`.
 
 ## Criterios de aceptación

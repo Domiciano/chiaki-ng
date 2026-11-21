@@ -13,20 +13,32 @@ export function describePath(tsPath: string | undefined): { label: string; relay
 
 const f = (v: number | null | undefined, digits = 0) => (v === null || v === undefined || !Number.isFinite(v) ? '–' : v.toFixed(digits));
 
-export default function StatsOverlay({ bridge, client }: { bridge: BridgeStats | null; client: ClientStats | null }) {
+const kbps = (v: number | null | undefined) => (v === null || v === undefined || !Number.isFinite(v) ? '–' : Math.round(v).toLocaleString('es'));
+
+export interface LatencyInfo {
+  lowLatency: boolean;
+  inputIntervalMs: number | null;
+}
+
+export default function StatsOverlay({ bridge, client, latency }: { bridge: BridgeStats | null; client: ClientStats | null; latency?: LatencyInfo }) {
   const path = describePath(bridge?.tsPath);
+  const net = client?.rttMs !== null && client?.rttMs !== undefined ? client.rttMs / 2 : null;
   return (
     <div className="stats-overlay" aria-live="off">
       <div>
         {f(client?.width ?? bridge?.width)}×{f(client?.height ?? bridge?.height)} · {f(client?.fps)} fps
       </div>
       <div>
-        {f(bridge?.bitrateKbps ?? client?.bitrateKbps)} kbps · frames perdidos {f(bridge?.framesLost)} · paquetes perdidos {f(client?.packetsLost)}
+        Bitrate {kbps(bridge?.bitrateKbps ?? client?.bitrateKbps)} kbps{bridge?.targetKbps ? ` (máx. ${kbps(bridge.targetKbps)})` : ''} · frames perdidos {f(bridge?.framesLost)} · paquetes perdidos {f(client?.packetsLost)}
       </div>
       <div>
         RTT {f(client?.rttMs, 1)} ms · jitter buffer {f(client?.jitterBufferMs, 1)} ms · decodif. {f(client?.decodeMs, 1)} ms
       </div>
-      <div>Latencia estimada {f(client?.latencyMs, 0)} ms</div>
+      <div>
+        Latencia estimada {f(client?.latencyMs, 0)} ms = red {f(net, 1)} · jitter buffer {f(client?.jitterBufferMs, 1)} · decodif. {f(client?.decodeMs, 1)}
+        {latency?.inputIntervalMs != null && <> · mando ≤{f(latency.inputIntervalMs, 0)}</>}
+      </div>
+      {latency && <div>Prioridad: {latency.lowLatency ? 'latencia mínima' : 'fluidez'}</div>}
       {bridge?.sessionBytes !== undefined && <div>Datos de esta sesión: {formatBytes(bridge.sessionBytes)}</div>}
       <div className={path.relay ? 'warn' : ''}>Ruta: {path.label}</div>
       {path.relay && <div className="warn">Conexión por relé: más latencia. Revisa la ruta directa de Tailscale.</div>}

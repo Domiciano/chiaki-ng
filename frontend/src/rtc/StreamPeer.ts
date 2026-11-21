@@ -22,6 +22,11 @@ export interface ClientStats {
   latencyMs: number | null;
 }
 
+/** The bridge only offers playout-delay with latencyMode "low" (TS-13). */
+export function offersZeroPlayoutDelay(sdp: string): boolean {
+  return /a=extmap:\d+ http:\/\/www\.webrtc\.org\/experiments\/rtp-hdrext\/playout-delay/.test(sdp);
+}
+
 export interface StreamPeerEvents {
   onVideo: (stream: MediaStream) => void;
   onAudio: (stream: MediaStream) => void;
@@ -39,6 +44,8 @@ export class StreamPeer {
   private offs: Array<() => void> = [];
   private prev: Record<string, number> | null = null;
   private prevAt = 0;
+  /** True when the session uses "Latencia mínima" (playout-delay offered). */
+  lowLatency = true;
 
   constructor(private signal: SignalClient, private ev: StreamPeerEvents) {
     this.offs.push(signal.on('sdp.offer', (m) => void this.onOffer(m.sdp)));
@@ -51,6 +58,7 @@ export class StreamPeer {
 
   private async onOffer(sdp: string) {
     this.pc?.close();
+    this.lowLatency = offersZeroPlayoutDelay(sdp);
     await unlockIceInterfaces(); // WebKit: expose the Tailscale interface (see iceUnlock.ts)
     // No STUN/TURN: the bridge offers one host candidate on its Tailscale IP (TS-03).
     const pc = new RTCPeerConnection({ iceServers: [] });
@@ -61,9 +69,11 @@ export class StreamPeer {
     pc.onconnectionstatechange = () => this.ev.onConnectionState(pc.connectionState);
     pc.ontrack = (e) => {
       const r = e.receiver as ReceiverWithHints;
-      // Lowest latency: no extra jitter buffer target (TS-03).
-      if ('jitterBufferTarget' in r) r.jitterBufferTarget = 0;
-      if ('playoutDelayHint' in r) r.playoutDelayHint = 0;
+      // "Latencia mínima": no extra jitter buffer target (TS-03, TS-13). "Fluidez": the browser's.
+      if (this.lowLatency) {
+        if ('jitterBufferTarget' in r) r.jitterBufferTarget = 0;
+        if ('playoutDelayHint' in r) r.playoutDelayHint = 0;
+      }
       const stream = new MediaStream([e.track]);
       if (e.track.kind === 'video') this.ev.onVideo(stream);
       else this.ev.onAudio(stream); // own element: audio is outside the video's sync group

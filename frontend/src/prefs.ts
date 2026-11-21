@@ -6,14 +6,20 @@ import { DEFAULT_DEADZONE } from './input/mapping';
 /** Which device drives the console: only the gamepad, or only the keyboard (TS-05). */
 export type InputMode = 'gamepad' | 'keyboard';
 
+/** Local vibration scale (FS-05 R4). */
+export type Vibration = 'off' | 'weak' | 'normal' | 'strong';
+export const VIBRATION_SCALE: Readonly<Record<Vibration, number>> = { off: 0, weak: 0.5, normal: 1, strong: 2 };
+const isVibration = (v: unknown): v is Vibration => typeof v === 'string' && v in VIBRATION_SCALE;
+
 export interface LocalPrefs {
   deadzone: number; // 0..0.30
   showStatsOnStart: boolean;
   inputMode: InputMode;
+  vibration: Vibration;
 }
 
 const KEY = 'chiaki-web.prefs.v1';
-export const DEFAULT_PREFS: LocalPrefs = { deadzone: DEFAULT_DEADZONE, showStatsOnStart: false, inputMode: 'gamepad' };
+export const DEFAULT_PREFS: LocalPrefs = { deadzone: DEFAULT_DEADZONE, showStatsOnStart: false, inputMode: 'gamepad', vibration: 'normal' };
 
 export function clampDeadzone(v: number): number {
   return Number.isFinite(v) ? Math.min(0.3, Math.max(0, v)) : DEFAULT_DEADZONE;
@@ -26,6 +32,7 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> = localStorage): Loc
       deadzone: clampDeadzone(typeof raw.deadzone === 'number' ? raw.deadzone : DEFAULT_PREFS.deadzone),
       showStatsOnStart: typeof raw.showStatsOnStart === 'boolean' ? raw.showStatsOnStart : DEFAULT_PREFS.showStatsOnStart,
       inputMode: raw.inputMode === 'keyboard' || raw.inputMode === 'gamepad' ? raw.inputMode : DEFAULT_PREFS.inputMode,
+      vibration: isVibration(raw.vibration) ? raw.vibration : DEFAULT_PREFS.vibration,
     };
   } catch {
     return { ...DEFAULT_PREFS };
@@ -33,5 +40,5 @@ export function loadPrefs(storage: Pick<Storage, 'getItem'> = localStorage): Loc
 }
 
 export function savePrefs(p: LocalPrefs, storage: Pick<Storage, 'setItem'> = localStorage) {
-  storage.setItem(KEY, JSON.stringify({ deadzone: clampDeadzone(p.deadzone), showStatsOnStart: p.showStatsOnStart, inputMode: p.inputMode }));
+  storage.setItem(KEY, JSON.stringify({ deadzone: clampDeadzone(p.deadzone), showStatsOnStart: p.showStatsOnStart, inputMode: p.inputMode, vibration: p.vibration }));
 }

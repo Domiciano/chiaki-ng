@@ -36,7 +36,7 @@ Alcance: [ROADMAP](../ROADMAP.md#v030--dualsense-completo-micrófono-y-hevc). Sp
 
 - [ ] Todos los CA de FS-09, FS-10 y FS-11 verificados.
 - [ ] Sin WebHID, el juego funciona igual que en v0.1.0.
-- [ ] Tag `web-v0.3.0` creado y `web/VERSION` actualizado.
+- [ ] Tag `web-v0.3.0` creado y `VERSION` actualizado.
 
 ## Bitácora
 

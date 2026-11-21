@@ -30,7 +30,7 @@ services:
   bridge:
     build:
       context: ..
-      dockerfile: web/bridge/Dockerfile
+      dockerfile: chiaki-web-bridge/Dockerfile
     network_mode: host            # broadcast UDP, TCP 9295, UDP 9296/9297 y rango WebRTC
     env_file: .env
     volumes:
@@ -123,7 +123,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libssl-dev libjson-c-dev libminiupnpc-dev libopus-dev ca-certificates
 WORKDIR /src
 COPY . .
-RUN cmake -S web/bridge -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+RUN cmake -S chiaki-web-bridge -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
  && cmake --build build --target chiaki-web-bridge
 
 FROM debian:bookworm-slim
@@ -154,7 +154,7 @@ BRIDGE_LOG_LEVEL=info
   - `mkcert`, instalando la CA local en los equipos cliente.
   - Let's Encrypt, si hay dominio.
   - Autofirmado, aceptando la advertencia del navegador.
-- `htpasswd` se genera con `htpasswd -B -c web/htpasswd <usuario>`. Ni `certs/` ni `htpasswd` se versionan (van en `.gitignore`).
+- `htpasswd` se genera con `htpasswd -B -c htpasswd <usuario>`. Ni `certs/` ni `htpasswd` se versionan (van en `.gitignore`).
 
 ### Red y firewall
 
@@ -203,7 +203,7 @@ Requisitos, en orden de prioridad (detalle en [arch_spine §5b](../../../arch_sp
 
 Criterio de aceptación de la ruta directa: con el cliente en datos móviles, `tailscale ping domi` responde `via <ip>:<puerto>` (no `via DERP`) en menos de 10 intentos, y el overlay muestra "Ruta: directa" durante una sesión de 10 minutos.
 
-**Host Windows nativo (opción B de T-26, la elegida):** sin Docker ni nginx. El puente corre como proceso nativo, y `web/serve/server.mjs` (Node, sin dependencias) sirve los estáticos con fallback de SPA, proxea `/signal`, expone `/health` y redirige con 301 cualquier otro `Host` (por ejemplo `http://100.75.89.61`) a `https://<PUBLIC_HOST>`. `tailscale serve --https=443 http://127.0.0.1:8080` termina el TLS. Todo se arranca con `web/start-windows.ps1`; la guía está en `web/README.md`.
+**Host Windows nativo (opción B de T-26, la elegida):** sin Docker ni nginx. El puente corre como proceso nativo, y `serve/server.mjs` (Node, sin dependencias) sirve los estáticos con fallback de SPA, proxea `/signal`, expone `/health` y redirige con 301 cualquier otro `Host` (por ejemplo `http://100.75.89.61`) a `https://<PUBLIC_HOST>`. `tailscale serve --https=443 http://127.0.0.1:8080` termina el TLS. Todo se arranca con `start-windows.ps1`; la guía está en `README.md`.
 
 **Host Windows:** este perfil es independiente del sistema operativo. Las opciones para correr el puente en Windows (WSL2 `mirrored`, nativo o arranque dual) están en [TS-00](TS-00-viabilidad.md#decisión-de-host).
 

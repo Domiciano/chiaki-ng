@@ -78,7 +78,7 @@ Con `enable_dualsense = true` (necesario para que el PS5 trate el mando como Dua
 
 - El puente registra `chiaki_session_set_haptics_sink` y, como `StreamSession::PushHapticsFrame` del escritorio (`gui/src/streamsession.cpp`), calcula por paquete la amplitud media (`|muestra| × 2`) de cada canal, descarta lo menor de `HAPTIC_RUMBLE_MIN_STRENGTH` (100) y promedia 3 paquetes (cada 30 ms).
 - Envía `rumble { left, right, source: "haptics" }` (0..255) por `control` solo cuando cambia, y un `0/0` cuando el juego deja de vibrar. Como máximo ~33 mensajes por segundo.
-- El navegador aplica la intensidad local (Apagada ×0, Débil ×0,5, Normal ×1, Fuerte ×2 con tope) y llama a `playEffect("dual-rumble")` con `duration: 60`, para que cada mensaje se solape con el siguiente sin cortes.
+- El navegador aplica la intensidad local (Apagada ×0, Débil ×0,5, Normal ×1, Fuerte ×2 con tope) y llama a `playEffect("dual-rumble")` con un efecto largo (5 s) que el siguiente nivel reemplaza, porque los niveles solo llegan cuando cambian; con `0/0` llama a `reset()`.
 - Los `CHIAKI_EVENT_RUMBLE` (juegos de PS4) se siguen enviando igual, con `source: "rumble"`.
 - La intensidad que pide el PS5 (`CHIAKI_EVENT_HAPTIC_INTENSITY`) se aplica en el puente antes de enviar.
 - Con WebHID activo (v0.3.0), el mismo `rumble` va por el reporte de salida 0x31 en lugar de `vibrationActuator`.

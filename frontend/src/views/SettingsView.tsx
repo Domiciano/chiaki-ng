@@ -5,7 +5,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useConnectionState, useSignal } from '../signal/context';
 import { SignalError } from '../signal/SignalClient';
-import { clampDeadzone, loadPrefs, savePrefs, type LocalPrefs } from '../prefs';
+import { clampDeadzone, loadPrefs, savePrefs, type LocalPrefs, type Vibration } from '../prefs';
 import { validateBitrate } from '../validation';
 import StreamSettingsFields, { draftFrom, settingsFrom, type QualityDraft } from '../components/StreamSettingsFields';
 
@@ -54,6 +54,24 @@ export default function SettingsView() {
           Zona muerta de los sticks: {prefs.deadzone.toFixed(2)}
           <input type="range" min={0} max={0.3} step={0.01} value={prefs.deadzone} onChange={(e) => setPrefs({ ...prefs, deadzone: clampDeadzone(Number(e.target.value)) })} />
         </label>
+        <label>
+          Intensidad de la vibración
+          <select value={prefs.vibration} onChange={(e) => setPrefs({ ...prefs, vibration: e.target.value as Vibration })}>
+            <option value="off">Apagada</option>
+            <option value="weak">Débil</option>
+            <option value="normal">Normal</option>
+            <option value="strong">Fuerte</option>
+          </select>
+        </label>
+        <details className="muted">
+          <summary>Cómo bajar la latencia</summary>
+          <ul>
+            <li>PS5 por cable de red: es lo que más se nota.</li>
+            <li>Este dispositivo en Wi-Fi de 5 GHz, cerca del punto de acceso.</li>
+            <li>60 FPS, y 720p si la red tiene pérdidas.</li>
+            <li>iPhone sin Modo de bajo consumo, y la app de la pantalla de inicio.</li>
+          </ul>
+        </details>
         <label className="row">
           <input type="checkbox" checked={prefs.showStatsOnStart} onChange={(e) => setPrefs({ ...prefs, showStatsOnStart: e.target.checked })} /> Mostrar estadísticas al iniciar
         </label>

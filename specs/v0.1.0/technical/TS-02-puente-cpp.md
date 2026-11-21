@@ -1,4 +1,4 @@
-# TS-02 · Puente C++ (`web/bridge/`)
+# TS-02 · Puente C++ (`chiaki-web-bridge/`)
 
 | ID | Versión | Estado | FS que cubre |
 |---|---|---|---|
@@ -12,7 +12,7 @@ Es el único proceso que habla con el PS5. Reutiliza `chiaki-lib` tal cual, sin 
 
 **Construcción:**
 
-- C++17 con CMake. `web/bridge/CMakeLists.txt` incluye la raíz del repo con `add_subdirectory(../.. chiaki)` y estas opciones:
+- C++17 con CMake. `chiaki-web-bridge/CMakeLists.txt` incluye la raíz del repo con `add_subdirectory(../.. chiaki)` y estas opciones:
   - `CHIAKI_ENABLE_GUI=OFF`, `CHIAKI_ENABLE_CLI=OFF`, `CHIAKI_ENABLE_TESTS=OFF`.
   - `CHIAKI_ENABLE_FFMPEG_DECODER=OFF`: el puente no decodifica.
   - `CHIAKI_LIB_ENABLE_OPUS=OFF` en v0.1.0. En v0.3.0 vuelve a `ON` para el micrófono ([TS-11](../../v0.3.0/technical/TS-11-microfono-webrtc.md)).
@@ -78,7 +78,7 @@ Es el único proceso que habla con el PS5. Reutiliza `chiaki-lib` tal cual, sin 
 
 **Importar desde el escritorio:** `chiaki-web-bridge --import-desktop` lee las consolas registradas por chiaki-ng de escritorio (en Windows, `HKCU\Software\Chiaki\Chiaki\registered_hosts` y `manual_hosts`) y las escribe en `hosts.json`, sin mostrar las claves. Sirve para el spike T-01 y para no repetir el registro.
 
-**Host Windows nativo (T-26, opción B):** se compila con MSYS2 UCRT64 (`web/bridge/build-msys2.sh`) y se ejecuta con `web/bridge/run-windows.ps1`, que toma la IP de Tailscale y fija `BRIDGE_BIND_IP`/`BRIDGE_ANNOUNCE_IP`. El directorio de datos por defecto en Windows es `%LOCALAPPDATA%\chiaki-web\data`, fuera del repositorio. libdatachannel no está empaquetado en MSYS2: se obtiene por `FetchContent` (v0.24.6) con `USE_SYSTEM_SRTP=ON`.
+**Host Windows nativo (T-26, opción B):** se compila con MSYS2 UCRT64 (`chiaki-web-bridge/build-msys2.sh`) y se ejecuta con `chiaki-web-bridge/run-windows.ps1`, que toma la IP de Tailscale y fija `BRIDGE_BIND_IP`/`BRIDGE_ANNOUNCE_IP`. El directorio de datos por defecto en Windows es `%LOCALAPPDATA%\chiaki-web\data`, fuera del repositorio. libdatachannel no está empaquetado en MSYS2: se obtiene por `FetchContent` (v0.24.6) con `USE_SYSTEM_SRTP=ON`.
 
 ## Contratos
 

@@ -1,14 +1,21 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
-// Reads the controller every animation frame and sends the full state over the `input`
-// DataChannel when it changes, plus a 50 ms keep-alive (TS-05).
+// Samples the controller every 4 ms (TS-13; requestAnimationFrame would add up to a frame,
+// or two in iOS Low Power Mode) and sends the full state over the `input` DataChannel when
+// it changes, plus a 50 ms keep-alive (TS-05). Keyboard events send on the event itself.
 
 import { ComboDetector, type ComboAction } from './combos';
 import { encodeInputV1, IDLE_STATE, statesEqual, type ControllerState } from './inputCodec';
 import { KeyboardFallback } from './keyboardFallback';
-import type { InputMode } from '../prefs';
+import { VIBRATION_SCALE, type InputMode, type Vibration } from '../prefs';
 import { DEFAULT_DEADZONE, mapGamepad } from './mapping';
 
 export const KEEPALIVE_MS = 50;
+export const SAMPLE_MS = 4;
+
+/** Rumble magnitude after the local intensity (FS-05 R4), clamped to [0, 1]. */
+export function scaleRumble(v: number, vibration: Vibration): number {
+  return Math.min(1, Math.max(0, (v / 255) * VIBRATION_SCALE[vibration]));
+}
 
 export interface PadInfo {
   id: string;
@@ -21,6 +28,7 @@ export interface PollerOptions {
   onPadChange?: (pad: PadInfo | null) => void;
   deadzone?: number;
   mode?: InputMode;
+  vibration?: Vibration;
 }
 
 export function pickGamepad(pads: ReadonlyArray<Gamepad | null>): Gamepad | null {
@@ -29,7 +37,10 @@ export function pickGamepad(pads: ReadonlyArray<Gamepad | null>): Gamepad | null
 }
 
 export class GamepadPoller {
-  private raf = 0;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private lastTick = 0;
+  /** Measured sampling interval, ms (overlay, TS-13). */
+  intervalMs: number | null = null;
   private seq = 0;
   private last: ControllerState = IDLE_STATE;
   private lastSent = 0;
@@ -45,6 +56,9 @@ export class GamepadPoller {
     this.deadzone = opts.deadzone ?? DEFAULT_DEADZONE;
     this.mode = opts.mode ?? 'gamepad';
     this.keyboard.setEnabled(this.mode === 'keyboard');
+    this.keyboard.onChange = () => {
+      if (this.mode === 'keyboard') this.sample(performance.now());
+    };
   }
 
   /** Gamepad mode ignores the keyboard; keyboard mode ignores the gamepad. */
@@ -56,11 +70,16 @@ export class GamepadPoller {
   start() {
     this.detachKeyboard = this.keyboard.attach();
     document.addEventListener('visibilitychange', this.onVisibility);
-    this.raf = requestAnimationFrame(this.tick);
+    this.schedule();
+  }
+
+  private schedule() {
+    this.timer = setTimeout(this.tick, SAMPLE_MS);
   }
 
   stop() {
-    cancelAnimationFrame(this.raf);
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = null;
     this.detachKeyboard?.();
     document.removeEventListener('visibilitychange', this.onVisibility);
     this.sendState(IDLE_STATE, performance.now());
@@ -79,8 +98,18 @@ export class GamepadPoller {
     return pickGamepad(navigator.getGamepads ? navigator.getGamepads() : []);
   }
 
-  private tick = (now: number) => {
-    this.raf = requestAnimationFrame(this.tick);
+  private tick = () => {
+    this.schedule();
+    const now = performance.now();
+    if (this.lastTick) {
+      const dt = now - this.lastTick;
+      this.intervalMs = this.intervalMs === null ? dt : this.intervalMs * 0.9 + dt * 0.1;
+    }
+    this.lastTick = now;
+    this.sample(now);
+  };
+
+  private sample(now: number) {
     const pad = this.currentPad();
     const id = pad ? pad.id : null;
     if (id !== this.padId) {
@@ -92,7 +121,7 @@ export class GamepadPoller {
     const { state, action } = this.combos.process(raw, now);
     if (action) this.opts.onCombo?.(action);
     if (!statesEqual(state, this.last) || now - this.lastSent >= KEEPALIVE_MS) this.sendState(state, now);
-  };
+  }
 
   private sendState(state: ControllerState, now: number) {
     this.last = state;
@@ -101,9 +130,24 @@ export class GamepadPoller {
     this.seq = (this.seq + 1) & 0xffff;
   }
 
-  /** `rumble {left, right}` from the console (TS-05). No-op without the Vibration API. */
-  rumble(left: number, right: number) {
-    const pad = this.currentPad() as (Gamepad & { vibrationActuator?: { playEffect?: (t: string, p: object) => Promise<unknown> } }) | null;
-    pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: 100, strongMagnitude: left / 255, weakMagnitude: right / 255 })?.catch(() => {});
+  /**
+   * `rumble {left, right, source}` from the console (TS-05). Haptics-derived levels arrive
+   * every ~30 ms only when they change, so each effect lasts until the next one; a 0/0 stops.
+   * No-op without the Vibration API.
+   */
+  rumble(left: number, right: number, source: 'rumble' | 'haptics' = 'rumble') {
+    type Actuator = { playEffect?: (t: string, p: object) => Promise<unknown>; reset?: () => Promise<unknown> };
+    const pad = this.currentPad() as (Gamepad & { vibrationActuator?: Actuator }) | null;
+    const act = pad?.vibrationActuator;
+    if (!act) return;
+    const vib = this.opts.vibration ?? 'normal';
+    const strong = scaleRumble(left, vib), weak = scaleRumble(right, vib);
+    if (strong === 0 && weak === 0) {
+      act.reset?.()?.catch(() => {});
+      return;
+    }
+    // Haptics levels persist until the next change: a long effect, replaced by the next one.
+    const duration = source === 'haptics' ? 5000 : 100;
+    act.playEffect?.('dual-rumble', { duration, strongMagnitude: strong, weakMagnitude: weak })?.catch(() => {});
   }
 }

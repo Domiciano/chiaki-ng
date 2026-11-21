@@ -4,7 +4,7 @@ import fixtures from '../../../shared/fixtures/input-v1.json';
 import { Button, decodeInputV1, encodeInputV1, INPUT_V1_SIZE, type ControllerState } from './inputCodec';
 import { applyRadialDeadzone, axisToInt16, mapGamepad, STANDARD_BUTTONS, triggerToUint8, type GamepadLike } from './mapping';
 import { ComboDetector, COMBO_HOLD_MS } from './combos';
-import { KEY_MAP, keyboardState, STICK_KEYS, TRIGGER_KEYS } from './keyboardFallback';
+import { KEY_MAP, KeyboardFallback, keyboardState, STICK_KEYS, TRIGGER_KEYS } from './keyboardFallback';
 import { pickGamepad } from './GamepadPoller';
 
 const toHex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
@@ -144,5 +144,28 @@ describe('keyboard fallback and pad selection', () => {
     expect(pickGamepad([null, a, b])?.id).toBe('b');
     expect(pickGamepad([a])?.id).toBe('a');
     expect(pickGamepad([null])).toBeNull();
+  });
+});
+
+describe('keyboard sends on the event (TS-13)', () => {
+  it('notifies on press and release, not on auto-repeat', () => {
+    const target = new EventTarget();
+    const kb = new KeyboardFallback();
+    let n = 0;
+    kb.onChange = () => n++;
+    kb.attach(target as unknown as Window);
+    const key = (type: string, code: string, repeat = false) => {
+      const e = new Event(type) as Event & { code: string; repeat: boolean; ctrlKey: boolean; metaKey: boolean; altKey: boolean };
+      Object.assign(e, { code, repeat, ctrlKey: false, metaKey: false, altKey: false });
+      target.dispatchEvent(e);
+    };
+    key('keydown', 'KeyC');
+    key('keydown', 'KeyC', true);
+    expect(n).toBe(1);
+    expect(kb.state().buttons).toBe(Button.CROSS);
+    key('keyup', 'KeyC');
+    expect(n).toBe(2);
+    key('keydown', 'KeyP'); // unmapped
+    expect(n).toBe(2);
   });
 });

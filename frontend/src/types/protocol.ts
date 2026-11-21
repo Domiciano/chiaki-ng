@@ -19,7 +19,11 @@ export interface StreamSettings {
   fps: 30 | 60;
   /** 0 = automatic (preset), else 2000..50000 */
   bitrateKbps: number;
+  /** TS-13: "low" renders frames as soon as they are decoded; "smooth" keeps the browser's buffer. */
+  latencyMode: LatencyMode;
 }
+
+export type LatencyMode = 'low' | 'smooth';
 
 export type SessionState = 'connecting' | 'streaming' | 'ended';
 
@@ -125,6 +129,8 @@ export interface BridgeStats {
   type: 'stats';
   fps: number;
   bitrateKbps: number;
+  /** Maximum asked of the console for this session (FS-06 R6). */
+  targetKbps?: number;
   framesLost: number;
   /** Estimated data used by this session so far, both directions. */
   sessionBytes?: number;
@@ -137,7 +143,7 @@ export interface BridgeStats {
 
 export type ControlIn =
   | BridgeStats
-  | { type: 'rumble'; left: number; right: number }
+  | { type: 'rumble'; left: number; right: number; source?: 'rumble' | 'haptics' }
   | { type: 'keyboard.open'; text: string }
   | { type: 'keyboard.text'; text: string }
   | { type: 'keyboard.close' };

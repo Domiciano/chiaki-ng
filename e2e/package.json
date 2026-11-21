@@ -1,0 +1,11 @@
+{
+  "name": "stream-web-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "latency": "playwright test latency.spec.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.0"
+  }
+}

@@ -1,4 +1,4 @@
-# TS-04 · Frontend React (`web/frontend/`)
+# TS-04 · Frontend React (`frontend/`)
 
 | ID | Versión | Estado | FS que cubre |
 |---|---|---|---|
@@ -26,7 +26,7 @@ Es una SPA estática que se compila a `dist/` y sirve nginx. No guarda secretos:
 **Estructura:**
 
 ```
-web/frontend/src/
+frontend/src/
 ├── main.tsx, App.tsx
 ├── signal/        SignalClient.ts (WebSocket con reconexión exponencial, request/response por id, eventos)
 ├── rtc/           StreamPeer.ts (RTCPeerConnection, respuesta a la oferta, jitterBufferTarget, getStats)

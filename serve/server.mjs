@@ -3,7 +3,7 @@
 //
 // Static web server for the Windows host (replaces nginx from TS-06 when the bridge runs
 // natively, T-26 option B). TLS is terminated by `tailscale serve` in front of it.
-//  - serves web/frontend/dist with SPA fallback
+//  - serves frontend/dist with SPA fallback
 //  - proxies the /signal WebSocket to the bridge (127.0.0.1:8090)
 //  - GET /health: 200 if the bridge accepts connections
 //  - redirects any other Host (e.g. http://100.75.89.61) to https://PUBLIC_HOST, because
@@ -132,7 +132,7 @@ server.on('upgrade', (req, socket, head) => {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (!fs.existsSync(path.join(ROOT, 'index.html'))) {
-    console.error(`No build at ${ROOT}. Run: npm --prefix web/frontend run build`);
+    console.error(`No build at ${ROOT}. Run: npm --prefix frontend run build`);
     process.exit(1);
   }
   server.listen(PORT, BIND, () => log(`chiaki web on http://${BIND}:${PORT} (root ${ROOT}, bridge :${BRIDGE_PORT}, public ${PUBLIC_HOST || '-'})`));
