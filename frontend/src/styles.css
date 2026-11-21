@@ -85,14 +85,14 @@ fieldset { border: 1px solid var(--line); border-radius: 8px; display: flex; fle
 .tool-badge { position: absolute; top: -2px; right: -4px; width: 9px; height: 9px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 2px #000; }
 .tool-label { font-size: 11px; line-height: 1.1; white-space: nowrap; }
 
-/* FS-04 R6: after 10 s without touching the screen the toolbar folds into a blue gear. */
-.stream-toolbar { max-height: 240px; transition: max-height .35s ease, max-width .35s ease, padding .35s ease, visibility 0s; }
-.stream-toolbar .tool-button { transition: transform .3s ease, opacity .25s ease; }
-.stream-toolbar.folded { max-height: 0; padding-top: 0; padding-bottom: 0; overflow: hidden; visibility: hidden; transition: max-height .35s ease, max-width .35s ease, padding .35s ease, visibility 0s linear .35s; }
-.stream-toolbar.folded .tool-button { transform: scale(.3); opacity: 0; }
-.tool-gear { position: absolute; z-index: 5; left: calc(10px + env(safe-area-inset-left)); bottom: calc(10px + env(safe-area-inset-bottom)); width: 46px; height: 46px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid #ffffff22; background: #000000a6; color: var(--accent); opacity: 0; transform: scale(.4) rotate(-120deg); pointer-events: none; transition: opacity .25s ease, transform .35s ease; }
-.tool-gear.shown { opacity: 1; transform: none; pointer-events: auto; transition-delay: .15s; }
-.tool-gear:active { background: #000000d9; }
+/* FS-04 R6: after 10 s without touching the screen the buttons fold into a blue gear that stays
+   in the toolbar's own black strip (never over the image); the strip keeps its size. */
+.stream-toolbar { position: relative; }
+.stream-toolbar .tool-button { transition: transform .3s ease, opacity .25s ease, visibility 0s; }
+.stream-toolbar.folded .tool-button { transform: scale(.3); opacity: 0; visibility: hidden; pointer-events: none; transition: transform .3s ease, opacity .25s ease, visibility 0s linear .3s; }
+.tool-gear { position: absolute; z-index: 1; top: 50%; margin-top: -23px; left: 50%; margin-left: -23px; width: 46px; height: 46px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid #ffffff22; background: #ffffff0d; color: var(--accent); opacity: 0; visibility: hidden; transform: scale(.4) rotate(-120deg); pointer-events: none; transition: opacity .25s ease, transform .35s ease, visibility 0s linear .35s; }
+.tool-gear.shown { opacity: 1; visibility: visible; transform: none; pointer-events: auto; transition: opacity .25s ease .15s, transform .35s ease .15s, visibility 0s; }
+.tool-gear:active { background: #ffffff26; }
 
 /* Landscape: a column on the left, icons only, outside the image. */
 @media (orientation: landscape) {
@@ -101,9 +101,8 @@ fieldset { border: 1px solid var(--line); border-radius: 8px; display: flex; fle
   .stream-stage { padding-top: 0; padding-right: env(safe-area-inset-right); }
   .tool-button { min-width: 48px; min-height: 48px; padding: 6px; }
   .tool-label { display: none; }
-  .stream-toolbar { max-height: none; max-width: 120px; }
-  .stream-toolbar.folded { max-height: none; max-width: 0; padding-left: 0; padding-right: 0; }
-  .tool-gear { bottom: auto; top: calc(10px + env(safe-area-inset-top)); }
+  /* centred in the left column, where the buttons were */
+  .tool-gear { left: calc(4px + env(safe-area-inset-left) + 1px); margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .stream-toolbar, .stream-toolbar .tool-button, .tool-gear { transition: none !important; } }
 

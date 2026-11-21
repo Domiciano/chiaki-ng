@@ -316,7 +316,7 @@ export default function StreamView() {
       </div>
 
       {/* Below the video in portrait, a column on the left in landscape: never over the image. */}
-      <nav className={`stream-toolbar${folded ? ' folded' : ''}`} aria-label="Controles del stream" aria-hidden={folded}>
+      <nav className={`stream-toolbar${folded ? ' folded' : ''}`} aria-label="Controles del stream">
         <ToolButton icon="home" label="PS" onClick={() => peerRef.current?.sendControl({ type: 'home' })} />
         <ToolButton
           icon="stats"
@@ -349,13 +349,13 @@ export default function StreamView() {
           }
           onClick={toggleInputMode}
         />
+        <button className={`tool-gear${folded ? ' shown' : ''}`} onClick={openTools} aria-label="Mostrar controles" title="Mostrar controles" tabIndex={folded ? 0 : -1} aria-hidden={!folded}>
+          <span className="tool-icon">
+            <Icon name="gear" />
+            {toolsWarn && <span className="tool-badge" />}
+          </span>
+        </button>
       </nav>
-      <button className={`tool-gear${folded ? ' shown' : ''}`} onClick={openTools} aria-label="Mostrar controles" title="Mostrar controles" tabIndex={folded ? 0 : -1} aria-hidden={!folded}>
-        <span className="tool-icon">
-          <Icon name="gear" />
-          {toolsWarn && <span className="tool-badge" />}
-        </span>
-      </button>
 
       {stopping && !over && (
         <div className="modal-backdrop">
