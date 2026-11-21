@@ -171,34 +171,42 @@ async function measure(page: Page, mode: string) {
 for (const mode of ['low', 'smooth'] as const) {
   test(`latency ${mode}`, async ({ page }) => {
     const hostId = await ps5Id();
-    await bridgeRequest({ type: 'settings.get', hostId }, 'settings').then(async (cur) => {
-      const s = cur.settings as Record<string, unknown>;
-      await bridgeRequest({ type: 'settings.set', hostId, settings: { ...s, latencyMode: mode } }, 'settings');
-    });
-    await page.addInitScript(() => {
-      localStorage.setItem('chiaki-web.prefs.v1', JSON.stringify({ deadzone: 0.08, showStatsOnStart: true, inputMode: 'keyboard', vibration: 'normal' }));
-    });
-    await page.goto('/');
-    const connect = page.getByRole('button', { name: /^(Conectar|Despertar y conectar)$/ }).first();
-    await connect.waitFor({ timeout: 30_000 });
-    await connect.click();
-    await page.waitForURL(/\/stream\//, { timeout: 90_000 });
-    await page.waitForFunction(
-      () => {
-        const v = document.querySelector('video.stream-video') as HTMLVideoElement | null;
-        return !!v && v.readyState >= 2 && v.videoWidth > 0;
-      },
-      undefined,
-      { timeout: 90_000 },
-    );
-    await page.waitForTimeout(4000); // let the first IDR and the jitter buffer settle
-    const r = await measure(page, mode);
-    expect(r.overlay.fps).toBeGreaterThan(20);
-
-    await page.getByRole('button', { name: 'Desconectar' }).click();
-    const wifi = page.getByRole('button', { name: 'Wi-Fi' });
-    await wifi.waitFor({ timeout: 15_000 }).then(() => wifi.click()).catch(() => {});
-    // The PS5 needs a few seconds to free Remote Play ("already in use") before the next run.
-    await page.waitForTimeout(15_000);
+    const original = (await bridgeRequest({ type: 'settings.get', hostId }, 'settings')).settings as Record<string, unknown>;
+    await bridgeRequest({ type: 'settings.set', hostId, settings: { ...original, latencyMode: mode } }, 'settings');
+    // Leave the console's settings as the user had them, whatever happens below.
+    const restore = () => bridgeRequest({ type: 'settings.set', hostId, settings: original }, 'settings').catch(() => {});
+    try {
+      await run(page, mode);
+    } finally {
+      await restore();
+    }
   });
+}
+
+async function run(page: Page, mode: string) {
+  await page.addInitScript(() => {
+    localStorage.setItem('chiaki-web.prefs.v1', JSON.stringify({ deadzone: 0.08, showStatsOnStart: true, inputMode: 'keyboard', vibration: 'normal' }));
+  });
+  await page.goto('/');
+  const connect = page.getByRole('button', { name: /^(Conectar|Despertar y conectar)$/ }).first();
+  await connect.waitFor({ timeout: 30_000 });
+  await connect.click();
+  await page.waitForURL(/\/stream\//, { timeout: 90_000 });
+  await page.waitForFunction(
+    () => {
+      const v = document.querySelector('video.stream-video') as HTMLVideoElement | null;
+      return !!v && v.readyState >= 2 && v.videoWidth > 0;
+    },
+    undefined,
+    { timeout: 90_000 },
+  );
+  await page.waitForTimeout(4000); // let the first IDR and the jitter buffer settle
+  const r = await measure(page, mode);
+  expect(r.overlay.fps).toBeGreaterThan(20);
+
+  await page.getByRole('button', { name: 'Desconectar' }).click();
+  const wifi = page.getByRole('button', { name: 'Wi-Fi' });
+  await wifi.waitFor({ timeout: 15_000 }).then(() => wifi.click()).catch(() => {});
+  // The PS5 needs a few seconds to free Remote Play ("already in use") before the next run.
+  await page.waitForTimeout(15_000);
 }
