@@ -1,0 +1,35 @@
+# devprogress · stream-web v0.5.0 (app para iPhone y iPad)
+
+Alcance: [ROADMAP](../ROADMAP.md#v050--app-para-iphone-y-ipad). Specs: FS-14, TS-16. Depende de v0.1.0; los gatillos adaptativos y la luz usan los mensajes de v0.3.0 (TS-10).
+
+## Tareas
+
+| ID tarea | Spec | Descripción | Estado | Fecha | Notas |
+|---|---|---|---|---|---|
+| T-501 | TS-16 | **Spike:** cáscara mínima (`WKWebView` + `CHHapticEngine`) que carga la app web y hace vibrar el DualSense con "Probar vibración"; `.ipa` sin firmar instalado con AltStore. **Puerta: si iOS no deja controlar el DualSense desde la cáscara, se revisa FS-14** | PENDIENTE | | Decidir dónde compilar: runner macOS de GitHub Actions (requiere subir el repo) o el Mac del jugador |
+| T-502 | TS-16 | AltServer en el PC: iTunes e iCloud de Apple, inicio con Windows, sincronización por Wi-Fi del iPhone | PENDIENTE | | CA-14.6. Requiere al jugador: Apple ID en AltServer y Modo de desarrollador en el iPhone |
+| T-503 | TS-16 | Puente JS ↔ nativo (`window.streamShell`, `postMessage`), `GamepadPoller` usa la cáscara si existe | PENDIENTE | | CA-14.1, CA-14.2, CA-14.5 |
+| T-504 | TS-16 | Gatillos adaptativos (`GCDualSenseAdaptiveTrigger`), luz y número de jugador desde los mensajes de TS-10 | PENDIENTE | | CA-14.3, CA-14.4. Depende de que el puente mande `trigger_effects` y `led_color` (T-30x de v0.3.0) |
+| T-505 | TS-16 | Aviso de caducidad de la firma en Consolas (`expiresAt`) y error de conexión con reintento | PENDIENTE | | A1, A3 |
+| T-506 | TS-16, FS-14 | Latencia de la cáscara frente a Safari, con cámara | PENDIENTE | | CA-14.7 |
+
+## Trazabilidad de criterios de aceptación
+
+| CA | Tarea(s) |
+|---|---|
+| CA-14.1, CA-14.2 | T-501, T-503 |
+| CA-14.3, CA-14.4 | T-504 |
+| CA-14.5 | T-503 |
+| CA-14.6 | T-502 |
+| CA-14.7 | T-506 |
+
+## Criterios de salida de la versión
+
+- [ ] Todos los CA de FS-14 se cumplen en el iPhone del jugador con su DualSense.
+- [ ] La app web en Safari sigue funcionando igual sin la cáscara.
+
+## Bitácora
+
+| Fecha | Nota |
+|---|---|
+| 2026-11-21 | Specs creadas. Motivo: ningún navegador de iOS puede hacer vibrar el mando (WebKit sin `vibrationActuator` en iOS). El jugador eligió AltStore con Apple ID gratuito: firma de 7 días renovada sola por AltServer en el PC. |

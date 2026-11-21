@@ -40,9 +40,18 @@ Criterios de salida:
 - Todos los CA de FS-12 y FS-13 se cumplen con el Sunshine del host.
 - El PS5 sigue funcionando igual con los dos puentes corriendo.
 
+## v0.5.0 · App para iPhone y iPad
+
+Cáscara nativa de iOS (repositorio hermano `stream-ios-shell`) que carga la misma app web y añade la vibración, los gatillos adaptativos y la luz del DualSense, que ningún navegador de iOS permite. Se instala con AltStore y un Apple ID gratuito; AltServer en el PC renueva la firma de 7 días solo, en la Wi-Fi de casa.
+
+**Puerta de viabilidad:** el spike `T-501` de [v0.5.0/devprogress.md](v0.5.0/devprogress.md): el DualSense vibra en el iPhone desde la cáscara instalada con AltStore.
+
+Criterios de salida:
+- Todos los CA de FS-14 se cumplen en el iPhone con el DualSense.
+- La app web en Safari sigue funcionando igual.
+
 ## Más adelante (sin versión asignada)
 
 - PS4 (el protocolo ya lo soporta en `chiaki-lib`).
 - Varias consolas o usuarios simultáneos.
 - PWA instalable.
-- App nativa para iOS/iPadOS: gatillos adaptativos (`GCDualSenseAdaptiveTrigger`) y vibración háptica (Core Haptics) del DualSense, que Safari no expone.
