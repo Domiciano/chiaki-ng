@@ -108,3 +108,4 @@ Estados: `PENDIENTE`, `EN CURSO`, `HECHO`, `BLOQUEADO`.
 | 2026-11-21 | T-37: L1/L2 y R1/R2 pasan a una sola fila (L2 L1 · R1 R2, gatillos hacia fuera), a pedido del jugador; los controles bajan de 348 a 304 px de alto. |
 | 2026-11-21 | T-37: en vertical la imagen arriba del todo quedaba pegada a la barra de estado del iPhone; ahora se apoya justo encima de la fila L2 L1 · R1 R2 (10 px de separación). |
 | 2026-11-21 | T-37: en horizontal los controles de la izquierda quedaban ~60 px separados del borde del video, porque sumaban el margen del notch (`safe-area-inset-left`) que ya cubre la columna de la barra. Ahora empiezan a 16 px del borde del video, igual que los de la derecha. |
+| 2026-11-21 | Se quita el botón "Jugar" que aparecía sobre la imagen cuando Safari bloqueaba el audio: en modo Táctil quedaba bajo la capa de controles y no respondía. Ahora el audio arranca con el siguiente toque, clic o tecla en cualquier parte. |

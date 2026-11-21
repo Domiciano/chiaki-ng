@@ -23,7 +23,7 @@ Jugador.
 
 1. En Consolas, el jugador pulsa "Conectar" en una consola registrada y lista.
 2. La UI muestra "Conectando…".
-3. Empieza el video y el audio. El jugador pulsa "Jugar" para entrar en pantalla completa y habilitar el sonido.
+3. Empieza el video y el audio. Si el navegador no deja sonar el audio solo, suena al primer toque o tecla. La pantalla completa está en la barra del stream.
 4. El jugador juega con el control (FS-05).
 5. Para salir: el atajo PS + Create, o el botón "Salir". La UI pregunta "¿Salir?", con las opciones "Salir" y "Salir y apagar la consola".
 6. La sesión termina y se vuelve a Consolas.

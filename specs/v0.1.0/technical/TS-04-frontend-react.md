@@ -39,7 +39,7 @@ frontend/src/
 **Stream (`StreamView`):**
 
 - `<video autoplay playsinline muted>` con el track de video, y un `<audio>` aparte con el de audio: van en streams distintos para que el navegador no retrase el video por lip-sync (TS-03, spike T-01).
-- Pantalla completa con `requestFullscreen()` desde la barra del stream. El clic en "Conectar" ya cuenta como gesto para el audio; si el navegador lo bloquea igual, aparece un botón "Jugar".
+- Pantalla completa con `requestFullscreen()` desde la barra del stream. El clic en "Conectar" ya cuenta como gesto para el audio; si el navegador lo bloquea igual, el siguiente toque, clic o tecla en cualquier parte (también sobre los controles táctiles) lo activa. No hay botón sobre la imagen.
 - `StatsOverlay`, que se alterna con una tecla o con el combo PS + Options:
   - FPS y frames perdidos (`inbound-rtp`).
   - `jitterBufferDelay`.

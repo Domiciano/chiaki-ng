@@ -157,7 +157,6 @@ html:has(.app-stream), html:has(.app-stream) body { background: #000; }
 
 .stats-overlay { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); background: #000b; padding: 8px 10px; border-radius: 8px; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; pointer-events: none; }
 .stream-status { position: absolute; color: var(--muted); }
-.tap-to-play { position: absolute; font-size: 22px; padding: 16px 36px; background: var(--accent); border: 0; }
 
 .modal-backdrop { position: fixed; inset: 0; background: #0009; display: flex; align-items: center; justify-content: center; z-index: 10; }
 .modal { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; width: min(420px, 92vw); display: flex; flex-direction: column; gap: 10px; }

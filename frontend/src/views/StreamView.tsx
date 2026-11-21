@@ -298,11 +298,17 @@ export default function StreamView() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const play = () => {
-    setNeedsTap(false);
-    audioRef.current?.play().catch(() => {});
-    if (canElementFullscreen()) requestElementFullscreen(rootRef.current);
-  };
+  // Audio blocked by autoplay: there is no button over the image (the touch controls sit there);
+  // the next touch, click or key anywhere, touch controls included, starts it.
+  useEffect(() => {
+    if (!needsTap) return;
+    const resume = () => {
+      audioRef.current?.play().then(() => setNeedsTap(false), () => {});
+    };
+    const evs = ['pointerup', 'touchend', 'keydown'] as const;
+    evs.forEach((t) => window.addEventListener(t, resume, true));
+    return () => evs.forEach((t) => window.removeEventListener(t, resume, true));
+  }, [needsTap]);
 
   const fullscreen = () => {
     audioRef.current?.play().catch(() => {});
@@ -354,11 +360,6 @@ export default function StreamView() {
         {phase === 'streaming' && inputMode === 'touch' && <TouchControls onState={onTouchState} />}
 
         {(phase === 'starting' || phase === 'connecting') && <div className="stream-status">Conectando con la consola…</div>}
-        {phase === 'streaming' && needsTap && (
-          <button className="tap-to-play" onClick={play}>
-            Jugar
-          </button>
-        )}
       </div>
 
       {/* Below the video in portrait, a column on the left in landscape: never over the image. */}
