@@ -22,7 +22,9 @@ Jugador con iPhone o iPad y un DualSense conectado por Bluetooth. El PC de casa,
 ## Flujo principal
 
 1. **Instalación (una vez):** en el PC se instala AltServer (con iTunes e iCloud descargados de la web de Apple). Con el iPhone conectado por cable, AltServer instala AltStore en el iPhone con el Apple ID del jugador. En el iPhone se activa el Modo de desarrollador (iOS 16 o posterior).
-2. El jugador abre el archivo `.ipa` de la app en AltStore, que la firma con su Apple ID y la instala.
+2. **"Instala la app" desde la app web:** en Safari de iPhone o iPad, Ajustes muestra la sección "App para iPhone" con dos pasos:
+   - "Paso 1: AltStore". Guía corta para instalar AltStore desde el PC (no se puede hacer desde la web: AltServer lo instala por cable la primera vez).
+   - "Paso 2: Instalar la app". Botón que abre AltStore con la fuente de la app servida por el propio PC (`altstore://source?url=https://<pc>/ios/source.json`). AltStore la instala, la firma con el Apple ID del jugador y desde entonces avisa de las nuevas versiones de la cáscara. Si el jugador prefiere no añadir la fuente, un segundo botón instala solo el archivo (`altstore://install?url=https://<pc>/ios/stream-shell.ipa`).
 3. La app abre la misma dirección que hoy se usa en Safari (`https://<pc>.<tailnet>.ts.net`, por Tailscale). Todo se ve y funciona igual que en la app web.
 4. Con el DualSense conectado, la vibración, los gatillos adaptativos y la luz funcionan sin ajustes extra. "Probar vibración" en Ajustes hace vibrar el mando.
 5. **Renovación:** la firma gratuita dura 7 días. AltStore la renueva sola en segundo plano cuando el iPhone está en la Wi-Fi de casa y AltServer corre en el PC.
@@ -32,6 +34,7 @@ Jugador con iPhone o iPad y un DualSense conectado por Bluetooth. El PC de casa,
 - **A1:** si faltan 2 días o menos para que caduque la firma, la app lo avisa en la pantalla de Consolas: "Renueva la app: abre AltStore en la Wi-Fi de casa".
 - **A2:** si la firma caducó (más de 7 días fuera de casa), iOS no abre la app. La app web en Safari sigue funcionando sin vibración, y la cáscara vuelve a funcionar al renovarla desde AltStore en casa.
 - **A3:** si el PC no responde, la cáscara muestra el mismo error de conexión que Safari, con un botón para reintentar.
+- **A5:** si AltStore no está instalado, el botón del paso 2 no abre nada; la app web lo detecta (la página sigue visible pasados 2 s) y muestra "Primero instala AltStore (paso 1)".
 - **A4:** si el mando no es un DualSense (DualShock 4, Xbox), la vibración funciona; los gatillos adaptativos no existen y se ignoran.
 
 ## Reglas
@@ -40,6 +43,8 @@ Jugador con iPhone o iPad y un DualSense conectado por Bluetooth. El PC de casa,
 - **R2:** la cáscara solo se reinstala si cambia su parte nativa (versión propia en `VERSION` del repositorio de la cáscara).
 - **R3:** la app web detecta la cáscara y le pasa la vibración, los gatillos, la luz y el número de jugador. En Safari todo sigue igual que hoy.
 - **R4:** la intensidad de la vibración de Ajustes ([FS-06](../../v0.1.0/functional/FS-06-ajustes.md)) se aplica también en la cáscara.
+- **R6:** la sección "App para iPhone" solo aparece en iPhone y iPad fuera de la cáscara. Dentro de la cáscara, Ajustes muestra su versión y la fecha de caducidad de la firma.
+- **R7:** no hay instalación directa sin AltStore: la instalación desde una web (`itms-services`) exige una cuenta de desarrollador de pago y registrar cada dispositivo.
 - **R5:** con la cuenta gratuita de Apple, AltStore permite 3 apps instaladas a la vez y 10 identificadores de app por semana. La cáscara usa uno solo y fijo.
 
 ## Criterios de aceptación
@@ -50,6 +55,8 @@ Jugador con iPhone o iPad y un DualSense conectado por Bluetooth. El PC de casa,
 - **CA-14.4** Dada una sesión, entonces la luz del mando toma el color que manda el PS5.
 - **CA-14.5** Dado un cambio en la app web, cuando el jugador vuelve a abrir la cáscara, entonces ve el cambio sin reinstalar.
 - **CA-14.6** Dado el iPhone en la Wi-Fi de casa con AltServer corriendo, entonces la firma se renueva sola antes de caducar, durante 3 semanas seguidas sin intervención.
+- **CA-14.8** Dado AltStore instalado, cuando el jugador pulsa "Instalar la app" en Ajustes desde Safari, entonces AltStore añade la fuente e instala la cáscara sin usar el PC.
+- **CA-14.9** Dada una versión nueva de la cáscara publicada en el PC, entonces AltStore la ofrece como actualización.
 - **CA-14.7** Dada la cáscara, entonces la latencia tecla → imagen queda a ±5 ms de la de Safari en el mismo iPhone.
 
 ## Fuera de alcance

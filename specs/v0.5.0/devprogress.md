@@ -11,6 +11,7 @@ Alcance: [ROADMAP](../ROADMAP.md#v050--app-para-iphone-y-ipad). Specs: FS-14, TS
 | T-503 | TS-16 | Puente JS ↔ nativo (`window.streamShell`, `postMessage`), `GamepadPoller` usa la cáscara si existe | PENDIENTE | | CA-14.1, CA-14.2, CA-14.5 |
 | T-504 | TS-16 | Gatillos adaptativos (`GCDualSenseAdaptiveTrigger`), luz y número de jugador desde los mensajes de TS-10 | PENDIENTE | | CA-14.3, CA-14.4. Depende de que el puente mande `trigger_effects` y `led_color` (T-30x de v0.3.0) |
 | T-505 | TS-16 | Aviso de caducidad de la firma en Consolas (`expiresAt`) y error de conexión con reintento | PENDIENTE | | A1, A3 |
+| T-507 | TS-16, FS-14 | "App para iPhone" en Ajustes: guía de AltStore, botones `altstore://source` / `altstore://install`, `source.json` e `.ipa` servidos por `server.mjs` | PENDIENTE | | CA-14.8, CA-14.9, A5 |
 | T-506 | TS-16, FS-14 | Latencia de la cáscara frente a Safari, con cámara | PENDIENTE | | CA-14.7 |
 
 ## Trazabilidad de criterios de aceptación
@@ -22,6 +23,7 @@ Alcance: [ROADMAP](../ROADMAP.md#v050--app-para-iphone-y-ipad). Specs: FS-14, TS
 | CA-14.5 | T-503 |
 | CA-14.6 | T-502 |
 | CA-14.7 | T-506 |
+| CA-14.8, CA-14.9 | T-507 |
 
 ## Criterios de salida de la versión
 

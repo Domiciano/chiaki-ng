@@ -41,7 +41,14 @@ Instalar fuera de la App Store exige firmar la app. Con un Apple ID gratuito la 
 - Se compila en un runner macOS de GitHub Actions (`xcodebuild archive` con `CODE_SIGNING_ALLOWED=NO`, y el `.app` empaquetado en `Payload/` como `.ipa`). Requiere subir el repositorio a GitHub (decisión del jugador). Alternativa: compilar en el Mac del jugador con Xcode.
 - El `.ipa` se publica como artefacto o release y se abre en AltStore desde el iPhone.
 
-### 4. Renovación
+### 4. Instalación desde la app web
+
+- `serve/server.mjs` sirve `/ios/stream-shell.ipa` y `/ios/source.json` desde `stream-web/ios/` (fuera de git; los deja ahí el script que descarga o copia el `.ipa` compilado). Llegan por la misma URL de Tailscale, así que el iPhone necesita la VPN de Tailscale activa, como para jugar.
+- `source.json` sigue el formato de fuentes de AltStore: `name`, `identifier` (`net.ts.stream-web.source`), y una app con `bundleIdentifier`, `versions[]` (`version`, `date`, `downloadURL`, `size`, `minOSVersion`), `iconURL` y `localizedDescription`. Una versión nueva de la cáscara solo añade una entrada.
+- Ajustes (solo iPhone/iPad sin `window.streamShell`): botones con `altstore://source?url=…` y `altstore://install?url=…` (URL codificada). Las compilaciones "AltStore Classic" recientes usan también `altstore-classic://`: se prueba el primero y, si la página sigue visible a los 2 s, el segundo; si tampoco, el aviso de A5.
+- Los esquemas `altstore://install` y `altstore://source` están en la documentación comunitaria de AltStore; se verifican con la versión instalada en el spike T-501.
+
+### 5. Renovación
 
 - AltServer en el PC (Windows) con iTunes e iCloud de la web de Apple, no los de Microsoft Store. Se añade al inicio de Windows.
 - "Sincronización por Wi-Fi" del iPhone activada una vez en iTunes, para que AltServer lo vea sin cable.
