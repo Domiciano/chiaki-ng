@@ -38,7 +38,7 @@ Instalar fuera de la App Store exige firmar la app. Con un Apple ID gratuito la 
 ### 3. Compilación sin Mac
 
 - AltStore firma cualquier `.ipa` con el Apple ID del jugador, así que el `.ipa` puede ir **sin firmar**.
-- Se compila en un runner macOS de GitHub Actions (`xcodebuild archive` con `CODE_SIGNING_ALLOWED=NO`, y el `.app` empaquetado en `Payload/` como `.ipa`). Requiere subir el repositorio a GitHub (decisión del jugador). Alternativa: compilar en el Mac del jugador con Xcode.
+- **Decisión (2026-11-21): se compila en el Mac del jugador con Xcode** (archivo sin firmar o firmado por AltStore). Alternativa descartada por ahora: un runner macOS de GitHub Actions (`xcodebuild archive` con `CODE_SIGNING_ALLOWED=NO`, y el `.app` empaquetado en `Payload/` como `.ipa`). Requiere subir el repositorio a GitHub (decisión del jugador). Alternativa: compilar en el Mac del jugador con Xcode.
 - El `.ipa` se publica como artefacto o release y se abre en AltStore desde el iPhone.
 
 ### 4. Instalación desde la app web
