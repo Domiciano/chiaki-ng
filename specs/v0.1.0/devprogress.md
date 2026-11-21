@@ -107,3 +107,4 @@ Estados: `PENDIENTE`, `EN CURSO`, `HECHO`, `BLOQUEADO`.
 | 2026-11-21 | T-37: en vertical, con el modo Táctil, el video sube arriba y los controles quedan debajo sin taparlo. Maqueta: iPhone 390×844 con el video a tamaño completo (390×219); iPhone SE 375×667 con el video algo reducido (333×187) porque la barra ocupa dos filas. |
 | 2026-11-21 | T-37: L1/L2 y R1/R2 pasan a una sola fila (L2 L1 · R1 R2, gatillos hacia fuera), a pedido del jugador; los controles bajan de 348 a 304 px de alto. |
 | 2026-11-21 | T-37: en vertical la imagen arriba del todo quedaba pegada a la barra de estado del iPhone; ahora se apoya justo encima de la fila L2 L1 · R1 R2 (10 px de separación). |
+| 2026-11-21 | T-37: en horizontal los controles de la izquierda quedaban ~60 px separados del borde del video, porque sumaban el margen del notch (`safe-area-inset-left`) que ya cubre la columna de la barra. Ahora empiezan a 16 px del borde del video, igual que los de la derecha. |

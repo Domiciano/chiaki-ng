@@ -108,6 +108,8 @@ html:has(.app-stream), html:has(.app-stream) body { background: #000; }
   .tool-label { display: none; }
   /* centred in the left column, where the buttons were */
   .tool-gear { left: calc(4px + env(safe-area-inset-left) + 1px); margin-left: 0; }
+  /* the toolbar column already covers the left notch: touch controls start at the video's edge */
+  .stream .touch-controls { --tc-x: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .stream-toolbar, .stream-toolbar .tool-button, .tool-gear { transition: none !important; } }
 
