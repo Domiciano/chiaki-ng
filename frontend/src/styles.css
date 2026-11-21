@@ -68,8 +68,10 @@ fieldset { border: 1px solid var(--line); border-radius: 8px; display: flex; fle
 .app-stream { background: #000; }
 .stream { position: fixed; inset: 0; background: #000; display: flex; flex-direction: column; }
 /* iOS home-screen app with a translucent status bar: the layout viewport stops short of the
-   bottom edge (grey band). The large viewport unit covers the whole screen there. */
-@media (display-mode: standalone), (display-mode: fullscreen) { .stream { bottom: auto; height: 100lvh; } }
+   bottom edge, and iOS doesn't paint fixed elements below it (a 100lvh stream got its toolbar cut
+   by that band). Keep the stream inside the viewport and paint the band black through the page
+   background instead. */
+html:has(.app-stream), html:has(.app-stream) body { background: #000; }
 .stream-stage { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; padding-top: env(safe-area-inset-top); }
 .stream-video { width: 100%; height: 100%; object-fit: contain; background: #000; }
 
