@@ -58,7 +58,7 @@ Formato común: `{ "type": "...", "id": "<opcional, correlación>", ...payload }
 | N→P | `settings.get` | `hostId?`. Sin `hostId`: los valores por defecto. Con `hostId`: los efectivos de esa consola ([FS-06](../functional/FS-06-ajustes.md) R3) |
 | N→P | `settings.set` | `hostId?`, `settings` (parcial). Sin `hostId` cambia los valores por defecto; con `hostId`, los propios de la consola |
 | N→P | `settings.reset` | `hostId`: la consola vuelve a usar los valores por defecto |
-| P→N | `settings` | `settings: { resolution, fps, bitrateKbps }`; con `hostId`, además `hostId` y `custom: bool` (si tiene ajustes propios). `settings.json` guarda los valores por defecto en la raíz y los propios en `hosts: { <hostId>: {...} }` |
+| P→N | `settings` | `settings: { resolution, fps, bitrateKbps, latencyMode }` (`latencyMode`: `"low"` \| `"smooth"`, [TS-13](TS-13-latencia-minima.md)); con `hostId`, además `hostId` y `custom: bool` (si tiene ajustes propios). `settings.json` guarda los valores por defecto en la raíz y los propios en `hosts: { <hostId>: {...} }` |
 | N→P | `usage.get` | `hostId`: consumo de datos de la consola ([FS-06](../functional/FS-06-ajustes.md) R4) |
 | N→P | `usage.tag` | `hostId`, `sessionId`, `network: "wifi"\|"mobile"`: la red con la que se jugó esa sesión |
 | N→P | `usage.reset` | `hostId`: borra el historial de la consola |
@@ -99,8 +99,8 @@ El puente decodifica el mensaje, rellena un `ChiakiControllerState` (partiendo d
 | N→P | `home` | — | `chiaki_session_go_home` |
 | N→P | `keyboard.set_text` / `.accept` / `.reject` | `text?` | `chiaki_session_keyboard_*` |
 | P→N | `keyboard.open` / `.text` / `.close` | `text?` | `CHIAKI_EVENT_KEYBOARD_*` |
-| P→N | `rumble` | `left`, `right` (0..255) | `CHIAKI_EVENT_RUMBLE` (`ChiakiRumbleEvent`) |
-| P→N | `stats` | `bitrateKbps`, `framesLost`, `fps`, `width`, `height`, `remoteAddress` (cada 1 s), `rttMs` (RTT de SCTP: se infla con los ACK retrasados; el overlay usa el `currentRoundTripTime` del par ICE del navegador), `tsPath` (`direct` \| `derp:<región>` \| `unknown`, cada 5 s) | contadores del puente; `tsPath` sale de `tailscale status --json` ([TS-06](TS-06-despliegue-docker-compose.md#ruta-directa-evitar-derp)) |
+| P→N | `rumble` | `left`, `right` (0..255), `source: "rumble" \| "haptics"` (audio háptico convertido, [TS-05](TS-05-mapeo-de-entrada.md#vibración-de-los-juegos-de-ps5)) | `CHIAKI_EVENT_RUMBLE` (`ChiakiRumbleEvent`) |
+| P→N | `stats` | `bitrateKbps` (medido en el último segundo), `targetKbps` (máximo pedido al PS5 en esta sesión, [FS-06](../functional/FS-06-ajustes.md) R6), `framesLost`, `fps`, `width`, `height`, `remoteAddress` (cada 1 s), `rttMs` (RTT de SCTP: se infla con los ACK retrasados; el overlay usa el `currentRoundTripTime` del par ICE del navegador), `tsPath` (`direct` \| `derp:<región>` \| `unknown`, cada 5 s) | contadores del puente; `tsPath` sale de `tailscale status --json` ([TS-06](TS-06-despliegue-docker-compose.md#ruta-directa-evitar-derp)) |
 
 ## Código de chiaki-ng que se reutiliza
 

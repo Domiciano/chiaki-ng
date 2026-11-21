@@ -10,7 +10,7 @@ Alcance: [ROADMAP](../ROADMAP.md#v030--dualsense-completo-micrófono-y-hevc). Sp
 | T-302 | TS-10 | Parseo del reporte de entrada BT 0x31 con calibración: giroscopio, acelerómetro y touchpad hacia `input` v1 | PENDIENTE | | CA-09.1, CA-09.2 |
 | T-303 | TS-10 | Reporte de salida BT 0x31 con CRC32: rumble, gatillos, luz, LEDs de jugador y silencio | PENDIENTE | | CA-09.3, CA-09.4 |
 | T-304 | TS-10 | Eventos `trigger_effects`, `led_color`, `player_index`, `*_intensity` y `motion_reset` en el puente | PENDIENTE | | |
-| T-305 | TS-10 | Aproximación del audio háptico a rumble | PENDIENTE | | |
+| T-305 | TS-10 | Aproximación del audio háptico a rumble | PENDIENTE | | Se adelanta a v0.1.0 como T-34; aquí solo queda enviarlo por el reporte 0x31 con WebHID |
 | T-306 | TS-10, FS-09 | Degradación a la Gamepad API sin WebHID, y soporte DS4 | PENDIENTE | | CA-09.5 |
 | T-307 | TS-11 | Spike: comparar los parámetros Opus del navegador con los del encoder de chiaki | PENDIENTE | | |
 | T-308 | TS-11, FS-10 | Micrófono: transceiver de audio, decodificación y recodificación en el puente, `connect_microphone`/`toggle_microphone` | PENDIENTE | | CA-10.1, CA-10.2, CA-10.3 |

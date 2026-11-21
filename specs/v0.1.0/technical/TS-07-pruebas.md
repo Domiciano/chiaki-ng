@@ -27,9 +27,9 @@ La cobertura unitaria actual de chiaki-ng es pequeña (`test/`, munit, binario `
 4. Despertar desde el reposo (FS-02).
 5. Registro con PIN: correcto, con un PIN incorrecto y con la consola apagada (FS-03).
 6. Stream 720p60 y 1080p60 en Chrome, Edge y Safari, 10 minutos cada uno, anotando FPS, frames perdidos y latencia del overlay (FS-04).
-7. Latencia comparada con el cliente de escritorio en la misma red: ±15 ms (ROADMAP).
+7. Latencia comparada con el cliente de escritorio en la misma red: ±15 ms (ROADMAP), con la medición por cámara de [TS-13](TS-13-latencia-minima.md#4-medición-de-extremo-a-extremo).
 8. Pérdida simulada con `tc qdisc ... netem loss 1%` en el host: el video se recupera con IDR y no se congela más de 1 s (FS-04).
-9. DualSense y DS4 por Bluetooth: todos los botones, los sticks, los gatillos analógicos y el rumble (FS-05).
+9. DualSense y DS4 por Bluetooth: todos los botones, los sticks, los gatillos analógicos y el rumble, con un juego de PS4 (rumble) y uno de PS5 (audio háptico convertido) (FS-05).
 10. Desconectar el control a mitad de partida: el PS5 recibe el estado en reposo y no queda ningún botón pegado (FS-05).
 11. Reconexión: recargar la página durante el stream y volver a conectar (FS-04).
 12. Ajustes guardados que se respetan en la sesión siguiente (FS-06).

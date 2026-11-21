@@ -36,7 +36,8 @@ Jugador.
 
 - **R1:** el control se usa a través del navegador. No se empareja con el PS5 ni con el puente.
 - **R2:** PS + Options y PS + Create mantenidos 1 s son atajos locales y no se envían al PS5 (TS-05).
-- **R3:** en v0.1.0 no hay giroscopio, touchpad (salvo el clic), gatillos adaptativos ni luz: llegan en v0.3.0.
+- **R3:** en v0.1.0 no hay giroscopio, touchpad (salvo el clic), gatillos adaptativos ni luz: llegan en v0.3.0 por WebHID ([FS-09](../../v0.3.0/functional/FS-09-retroalimentacion-dualsense.md)), que solo existe en Chrome y Edge de escritorio (Windows, macOS, ChromeOS). En el iPhone, el iPad y Android los gatillos adaptativos no son posibles desde el navegador.
+- **R4:** los juegos de PS5 no mandan rumble clásico al DualSense: mandan la vibración como audio háptico. El puente la convierte en rumble ([TS-05](../technical/TS-05-mapeo-de-entrada.md#vibración-de-los-juegos-de-ps5)), así que el control vibra en los juegos de PS5 y de PS4, si el navegador tiene `vibrationActuator`. La intensidad se elige en Ajustes ([FS-06](FS-06-ajustes.md)).
 
 ## Criterios de aceptación
 
@@ -44,6 +45,8 @@ Jugador.
 - **CA-05.2** Dado un control reconocido, entonces los 18 botones de la tabla de TS-05 producen la acción esperada en el PS5.
 - **CA-05.3** Dado un juego que usa los gatillos analógicos, entonces la presión parcial de L2/R2 se refleja de forma proporcional.
 - **CA-05.4** Dado un control en Chrome con `vibrationActuator`, cuando el juego envía rumble, entonces el control vibra.
+- **CA-05.9** Dado un DualSense en Chrome y un juego de PS5 que vibra (por ejemplo, Astro's Playroom), entonces el control vibra con intensidad proporcional y se detiene cuando el juego deja de vibrar, con un retraso menor de 100 ms.
+- **CA-05.10** Dada la intensidad "Apagada", entonces el control no vibra.
 - **CA-05.5** Dado un control desconectado a mitad de partida, entonces el PS5 no queda con ningún botón o stick pegado.
 - **CA-05.6** Dado un DS4 por Bluetooth, entonces CA-05.1 y CA-05.2 también se cumplen.
 - **CA-05.7** Sin control, las flechas, `Enter`, `Backspace`, `Esc` y `Tab` permiten navegar el menú del PS5.

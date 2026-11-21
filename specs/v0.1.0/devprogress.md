@@ -1,6 +1,6 @@
 # devprogress · chiaki-ng Web v0.1.0 (MVP LAN)
 
-Alcance: [ROADMAP](../ROADMAP.md#v010--mvp-lan). Specs: FS-01..FS-06, TS-00..TS-07.
+Alcance: [ROADMAP](../ROADMAP.md#v010--mvp-lan). Specs: FS-01..FS-06, TS-00..TS-07, TS-13.
 
 Estados: `PENDIENTE`, `EN CURSO`, `HECHO`, `BLOQUEADO`.
 
@@ -39,6 +39,9 @@ Estados: `PENDIENTE`, `EN CURSO`, `HECHO`, `BLOQUEADO`.
 | T-30 | TS-04, FS-04 | Stream en móvil: barra de herramientas con iconos (fila en vertical, columna a la izquierda en horizontal), Desconectar y Suspender PS5 directos, aviso de DERP en las estadísticas, app web para iOS (manifest, iconos, safe areas) y ayuda de pantalla completa en iPhone | HECHO | 2026-11-20 | Verificado en el iPhone: barras de la app web y barra lateral en horizontal |
 | T-32 | TS-02, TS-03, TS-04, TS-05, FS-06, FS-05 | Consumo de datos por consola con historial de sesiones (`usage.json`, `usage.get/tag/reset`, `usage` en `session.ended`, pregunta "Wi-Fi o datos" al terminar, datos de la sesión en las estadísticas); "Olvidar consola" con confirmación en la página de la consola; teclado como mando (mapeo de TS-05, Esc = PS) con interruptor Mando/Teclado en la barra del stream | EN CURSO | 2026-11-20 | CA-06.7, CA-06.8; 179 comprobaciones del puente y 34 pruebas de vitest; falta probarlo con el PS5 (pregunta al terminar, historial real, teclado) |
 | T-31 | TS-03, TS-04, FS-06 | **Relé de video opcional por consola (TURN):** por defecto la app no usa ningún relé propio (Tailscale directo o DERP). En los ajustes de cada consola, una opción "Relé de video: Ninguno / Bogotá (TURN)" hace que esa sesión use un `coturn` en una VM Always Free de Oracle (`sa-bogota-1`) dentro de la tailnet: `iceServers` con el TURN en el puente y el navegador, y `iceTransportPolicy: relay` en esa sesión. No se usa el Peer Relay de Tailscale, porque es de toda la tailnet y no se puede elegir por consola. Si el TURN no responde, la app lo indica | PENDIENTE | | Motivo: Icesi y los datos móviles tienen NAT difícil y el router de Movistar no permite abrir puertos (sin UPnP para el usuario), así que van por DERP Miami (~125–155 ms). VM pendiente: A1.Flex sin capacidad en Bogotá (2026-11-20) |
+| T-33 | FS-06, TS-03, TS-04 | **Bitrate claro:** "Automático (N kbps a <resolución>)", el manual empieza en el valor automático, aviso si es menor, `targetKbps` en `stats` y "máx." en el overlay | PENDIENTE | | CA-06.9, CA-06.10. Motivo: la cifra del overlay es la medida (varía con la escena) y el manual empezaba en 10.000, menos que el automático de 1080p (15.000) |
+| T-34 | TS-05, TS-03, FS-05, FS-06 | **Vibración de los juegos de PS5:** `haptics_sink` en el puente convertido a `rumble` (como `PushHapticsFrame` del escritorio), `source` en `rumble`, `duration: 60` en el navegador e intensidad local en Ajustes | PENDIENTE | | CA-05.9, CA-05.10. Adelanta T-305 de v0.3.0. Hoy los juegos de PS5 no vibran porque `enable_dualsense` desvía la vibración al audio háptico |
+| T-35 | TS-13, FS-04, FS-06 | **Latencia mínima:** `playout-delay 0/0` en el video, prioridad por consola (Latencia mínima / Fluidez), muestreo del mando cada 4 ms y teclado en el mismo evento, desglose de la latencia en el overlay y medición con cámara | PENDIENTE | | CA-04.12, CA-04.13 |
 | T-26 | TS-00 | Decidir cómo correr el puente en el host Windows (A: WSL2 `mirrored`, B: nativo, C: arranque dual). Validar broadcast de descubrimiento, UDP entrante y firewall; si el broadcast no cruza, agregar host por IP manual a FS-02. Se hace junto con T-01. | HECHO | 2026-11-19 | Opción B: puente nativo con MSYS2. WSL no está instalado y Docker agregaría NAT entre la tailnet y el puente |
 
 ## Trazabilidad de criterios de aceptación
@@ -64,6 +67,9 @@ Estados: `PENDIENTE`, `EN CURSO`, `HECHO`, `BLOQUEADO`.
 | CA-06.1..CA-06.4 | T-16 |
 | CA-06.5, CA-06.6 | T-29, T-23 |
 | CA-06.7, CA-06.8 | T-32, T-23 |
+| CA-06.9, CA-06.10 | T-33 |
+| CA-05.9, CA-05.10 | T-34, T-23 |
+| CA-04.12, CA-04.13 | T-35, T-23 |
 
 ## Criterios de salida de la versión
 
@@ -87,3 +93,4 @@ Estados: `PENDIENTE`, `EN CURSO`, `HECHO`, `BLOQUEADO`.
 | 2026-11-19 | Frontend React (T-11..T-17) completo. Prueba de punta a punta en Chrome headless contra el PS5 en reposo: "Despertar y conectar" → stream en 10,9 s y video en 16,1 s desde el clic; 720p60, 0 pérdidas, jitter buffer 8,2 ms, latencia estimada 9 ms; "Salir y poner la PS5 en reposo" la deja en reposo. Servidor web nativo `web/serve/server.mjs` (estáticos, `/signal`, `/health`, redirección de la IP al nombre `*.ts.net`). `tailscale serve` pide activar Serve en la tailnet (acción del dueño). |
 | 2026-11-20 | Primer uso desde un iPhone (Safari y app web) fuera de casa por la tailnet. Tres fallos y sus arreglos: (1) `run-windows.ps1` moría al arrancar porque Windows PowerShell 5.1 convierte el stderr redirigido de un ejecutable en error terminante con `$ErrorActionPreference = 'Stop'`; (2) Safari rechazaba la línea de video por el perfil Main `4d4028` (ahora se ofrecen `640c`/`42e0`, acepta `640c28`); (3) WebKit no reunía candidatos en la interfaz de Tailscale (solo un `.local` de la Wi-Fi), arreglado con el permiso de micrófono. La ruta fue DERP (Miami, ~115 ms) desde la Wi-Fi del trabajo; en casa el lado del host es NAT fácil con UPnP. Se agregan T-28..T-30: ajustes por consola (FS-06 R3), pestaña Agregar, barra de herramientas con iconos y app web para iOS. |
 | 2026-11-20 | Ruta de Tailscale: el host pasa a red simple (TP-Link en modo punto de acceso; el PC queda en `192.168.1.3`, misma red que el PS5). El router de Movistar (Askey RTF8115VW) no ofrece reenvío de puertos ni UPnP al usuario `admin`, así que la casa queda con NAT fácil pero cerrado. Icesi (`MappingVariesByDestIP: true`) y los datos móviles van por DERP Miami (~125 ms y ~155 ms). Decisión: la app funciona por defecto sin relé propio, y un TURN en una VM de Bogotá queda como opción por consola (T-31). |
+| 2026-11-21 | En casa la latencia estimada es ~30 ms. Se especifica TS-13 (latencia mínima: `playout-delay`, prioridad por consola, muestreo del mando a 4 ms, desglose y medición con cámara) y se agregan T-33 (bitrate claro: la cifra del overlay es la medida y el manual empezaba por debajo del automático de 1080p), T-34 (los juegos de PS5 no vibraban: `enable_dualsense` manda la vibración como audio háptico y el puente no registraba el `haptics_sink`) y T-35. Los gatillos adaptativos siguen en v0.3.0 (WebHID, solo Chrome/Edge de escritorio). |

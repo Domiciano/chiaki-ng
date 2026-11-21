@@ -31,6 +31,7 @@ Jugador.
 
 - **A1:** si el navegador no tiene WebHID (Firefox o Safari), el botón no se muestra y se juega con la Gamepad API como en v0.1.0, sin errores.
 - **A2:** si el jugador cancela el selector, se sigue con la Gamepad API.
+- **A4:** en el iPhone, el iPad y Android ningún navegador tiene WebHID. El control funciona con la Gamepad API y la vibración convertida de v0.1.0 ([FS-05](../../v0.1.0/functional/FS-05-control-bluetooth.md) R4), sin gatillos adaptativos ni luz.
 - **A3:** si el control es un DS4, se habilitan el giroscopio y el touchpad. No hay gatillos adaptativos.
 
 ## Reglas
@@ -51,4 +52,5 @@ Jugador.
 ## Fuera de alcance
 
 - Audio háptico HD por Bluetooth.
+- Gatillos adaptativos en iOS: solo serían posibles con una app nativa (`GCDualSenseAdaptiveTrigger` del framework GameController), fuera de la web.
 - El altavoz y la toma de audífonos del control.

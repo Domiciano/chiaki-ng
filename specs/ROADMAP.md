@@ -35,3 +35,4 @@ Criterios de salida:
 - PS4 (el protocolo ya lo soporta en `chiaki-lib`).
 - Varias consolas o usuarios simultáneos.
 - PWA instalable.
+- App nativa para iOS/iPadOS: gatillos adaptativos (`GCDualSenseAdaptiveTrigger`) y vibración háptica (Core Haptics) del DualSense, que Safari no expone.

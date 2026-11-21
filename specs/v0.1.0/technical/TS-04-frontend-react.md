@@ -44,8 +44,8 @@ web/frontend/src/
   - FPS y frames perdidos (`inbound-rtp`).
   - `jitterBufferDelay`.
   - RTT (`candidate-pair`).
-  - Bitrate.
-  - Latencia estimada.
+  - Bitrate medido y máximo de la sesión ("8.400 kbps (máx. 15.000)", [FS-06](../functional/FS-06-ajustes.md) R6).
+  - Latencia estimada, desglosada en red, jitter buffer, decodificación y mando ([TS-13](TS-13-latencia-minima.md)), y la prioridad de la sesión.
 - Si el PS5 abre su teclado: `OnScreenKeyboardDialog` con el texto, que responde con `keyboard.*`.
 - Si el PS5 pide el PIN de login: `PinDialog`.
 - Al salir: `session.stop`, con la opción "Salir y poner la PS5 en reposo" (`sleep: true`).
