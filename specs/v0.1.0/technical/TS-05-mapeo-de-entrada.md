@@ -68,7 +68,7 @@ El control se empareja por Bluetooth **con el equipo donde corre el navegador**,
 - Botones fijos (L1, R1, △○✕□, Create, Options, Panel = `TOUCHPAD`, L3, R3); L2 y R2 van a 255 mientras se tocan.
 - Cruceta: la posición del dedo dentro del círculo, en 8 sectores de 45° (las diagonales pulsan dos direcciones), sin dirección en el 25 % central; se puede deslizar sin levantar el dedo.
 - Disposición (de abajo arriba a cada lado): stick de 120 px, cruceta o △○✕□ de 108 px, y una fila con L2 L1 / R1 R2 (gatillos hacia fuera); Create, Options, Panel, L3 y R3 en el centro, entre los sticks.
-- En vertical (`orientation: portrait`) la vista lleva `touch-mode`: el video se alinea arriba con `max-height: calc(100% - 316px)`, así que los controles (304 px de alto) nunca lo tapan.
+- En vertical (`orientation: portrait`) la vista lleva `touch-mode`: el escenario reserva 314 px abajo (`padding-bottom`) y el video, con `height: auto`, se alinea al fondo: queda justo encima de la fila de gatillos y los controles (304 px de alto) nunca lo tapan.
 - Sticks fijos: el dedo que empieza en un stick lo mueve desde su centro, aunque luego salga del círculo. Desviación completa a 50 px del centro, recortada al círculo. Un solo dedo por stick. Los toques fuera de los controles se ignoran.
 - Gestos: la capa tiene `touch-action: none` y `preventDefault` en `touchstart`/`touchmove` (no pasivos), sin selección ni menú de pulsación larga. Durante la sesión, además, el `viewport` lleva `maximum-scale=1, user-scalable=no` y se cancelan `gesturestart`/`gesturechange` de WebKit y los `touchmove` de dos dedos, porque Safari de iOS ignora `user-scalable=no`. Al salir del stream se restaura el `viewport`.
 - Al quitar la capa (cambio de modo o fin de sesión) se manda el estado vacío.

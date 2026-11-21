@@ -146,11 +146,11 @@ html:has(.app-stream), html:has(.app-stream) body { background: #000; }
 .tc-small { position: static; min-width: 46px; height: 32px; padding: 0 6px; font-size: 11px; border-radius: 16px; }
 .tc-pad { min-width: 98px; border-radius: 8px; }
 
-/* Portrait with the touch controls: the video goes to the top and the controls (304 px tall)
-   stay underneath it, never over the image. */
+/* Portrait with the touch controls: the video sits right above the L2 L1 / R1 R2 row (the
+   controls are 304 px tall), never under them, and clear of the status bar at the top. */
 @media (orientation: portrait) {
-  .stream.touch-mode .stream-stage { align-items: flex-start; }
-  .stream.touch-mode .stream-video { height: auto; max-height: calc(100% - 316px); }
+  .stream.touch-mode .stream-stage { align-items: flex-end; padding-bottom: 314px; }
+  .stream.touch-mode .stream-video { height: auto; max-height: 100%; }
 }
 
 .stats-overlay { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); background: #000b; padding: 8px 10px; border-radius: 8px; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; pointer-events: none; }
