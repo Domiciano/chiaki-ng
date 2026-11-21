@@ -117,13 +117,13 @@ html:has(.app-stream), html:has(.app-stream) body { background: #000; }
 .touch-controls { position: absolute; inset: 0; z-index: 2; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; --tc-line: #ffffff59; --tc-fill: #ffffff0f; --tc-on: #2f81f766; }
 .tc-btn { position: absolute; display: flex; align-items: center; justify-content: center; border: 1.5px solid var(--tc-line); background: var(--tc-fill); color: #ffffffa6; font: 600 13px/1 system-ui, sans-serif; border-radius: 12px; }
 .tc-btn.on, .tc-arrow.on { background: var(--tc-on); border-color: #2f81f7cc; color: #fff; }
-/* Bottom to top on each side: stick (120), D-pad / face buttons (108), L1/R1, L2/R2. */
+/* Bottom to top on each side: stick (120), D-pad / face buttons (108), then L2 L1 / R1 R2 side by side (triggers outside). */
 .touch-controls { --tc-x: calc(16px + env(safe-area-inset-left)); --tc-xr: calc(16px + env(safe-area-inset-right)); }
-.tc-shoulder { width: 72px; height: 36px; }
-.tc-l1 { left: calc(var(--tc-x) + 24px); bottom: 268px; }
-.tc-l2 { left: calc(var(--tc-x) + 24px); bottom: 312px; }
-.tc-r1 { right: calc(var(--tc-xr) + 24px); bottom: 268px; }
-.tc-r2 { right: calc(var(--tc-xr) + 24px); bottom: 312px; }
+.tc-shoulder { width: 56px; height: 36px; }
+.tc-l1 { left: calc(var(--tc-x) + 64px); bottom: 268px; }
+.tc-l2 { left: var(--tc-x); bottom: 268px; }
+.tc-r1 { right: calc(var(--tc-xr) + 64px); bottom: 268px; }
+.tc-r2 { right: var(--tc-xr); bottom: 268px; }
 .tc-stick { position: absolute; bottom: 20px; width: 120px; height: 120px; border-radius: 50%; border: 1.5px solid var(--tc-line); background: var(--tc-fill); display: flex; align-items: center; justify-content: center; }
 .tc-leftstick { left: var(--tc-x); }
 .tc-rightstick { right: var(--tc-xr); }
@@ -146,11 +146,11 @@ html:has(.app-stream), html:has(.app-stream) body { background: #000; }
 .tc-small { position: static; min-width: 46px; height: 32px; padding: 0 6px; font-size: 11px; border-radius: 16px; }
 .tc-pad { min-width: 98px; border-radius: 8px; }
 
-/* Portrait with the touch controls: the video goes to the top and the controls (348 px tall)
+/* Portrait with the touch controls: the video goes to the top and the controls (304 px tall)
    stay underneath it, never over the image. */
 @media (orientation: portrait) {
   .stream.touch-mode .stream-stage { align-items: flex-start; }
-  .stream.touch-mode .stream-video { height: auto; max-height: calc(100% - 360px); }
+  .stream.touch-mode .stream-video { height: auto; max-height: calc(100% - 316px); }
 }
 
 .stats-overlay { position: absolute; top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); background: #000b; padding: 8px 10px; border-radius: 8px; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; pointer-events: none; }
