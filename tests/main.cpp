@@ -2,6 +2,7 @@
 // Bridge unit tests (TS-07): input codec against shared vectors, stores, signaling helpers.
 
 #include "audioframe.hpp"
+#include "connection.hpp"
 #include "desktopimport.hpp"
 #include "h264.hpp"
 #include "hapticsrumble.hpp"
@@ -370,6 +371,32 @@ static void TestLatencyMode()
 	CHECK(s.latency_mode == "balanced");
 }
 
+static void TestConnectionModes()
+{
+	std::string err;
+	auto ts = PlanConnection("tailscale", "100.1.2.3", "100.1.2.3", "192.168.1.3", &err);
+	CHECK(ts && ts->bind_ip == "100.1.2.3" && ts->allowed_ips.empty());
+	auto lan = PlanConnection("lan", "100.1.2.3", "100.1.2.3", "192.168.1.3", &err);
+	CHECK(lan && lan->bind_ip == "192.168.1.3" && lan->allowed_ips.size() == 1);
+	auto au = PlanConnection("auto", "100.1.2.3", "100.1.2.3", "192.168.1.3", &err);
+	CHECK(au && au->bind_ip.empty() && au->allowed_ips.size() == 2);
+	auto au_no_lan = PlanConnection("auto", "100.1.2.3", "100.1.2.3", "", &err);
+	CHECK(au_no_lan && au_no_lan->bind_ip == "100.1.2.3");
+	CHECK(!PlanConnection("lan", "100.1.2.3", "100.1.2.3", "", &err) && !err.empty());
+	CHECK(!PlanConnection("internet", "100.1.2.3", "100.1.2.3", "192.168.1.3", &err));
+	const std::string c = "candidate:1 1 UDP 2122317823 192.168.1.3 50001 typ host";
+	CHECK(CandidateAddress(c) == "192.168.1.3");
+	CHECK(CandidateAllowed(c, {"192.168.1.3"}));
+	CHECK(!CandidateAllowed(c, {"100.1.2.3"}));
+	CHECK(CandidateAllowed(c, {}));
+	CHECK(ConnectionOf("192.168.1.3", "192.168.1.3") == "lan");
+	CHECK(ConnectionOf("100.1.2.3", "192.168.1.3") == "tailscale");
+	StreamSettings s;
+	CHECK(s.connection_mode == "auto");
+	CHECK(!SettingsFromJson({{"connectionMode", "lan"}}, s) && s.connection_mode == "lan");
+	CHECK(SettingsFromJson({{"connectionMode", "wifi"}}, s).has_value());
+}
+
 static void TestAudioDcFrame()
 {
 	const uint8_t opus[] = {0xfc, 0xff, 0xfe};
@@ -394,6 +421,7 @@ int main()
 		{"haptics", TestHaptics},
 		{"latency_mode", TestLatencyMode},
 		{"audio_dc_frame", TestAudioDcFrame},
+		{"connection_modes", TestConnectionModes},
 		{"h264", TestH264},
 		{"tailscale_path", TestTailscalePath},
 		{"qt_bytearray", TestQtByteArray},

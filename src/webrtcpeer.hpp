@@ -30,6 +30,8 @@ struct PeerOptions
 	std::string h264_profile_level_id = "42e01f";
 	bool zero_playout_delay = true; // latencyMode "low": render each frame as soon as decoded (TS-13)
 	std::string latency_mode = "balanced"; // announced in the offer (a=x-chiaki-latency-mode), TS-13
+	std::vector<std::string> allowed_ips;   // only host candidates on these addresses are offered (TS-19)
+	std::string lan_ip;                     // to tell a LAN session from a Tailscale one
 };
 
 struct PeerCallbacks
@@ -71,6 +73,8 @@ public:
 	std::optional<std::chrono::milliseconds> Rtt();
 	// Address of the remote ICE candidate in use (the client's Tailscale IP).
 	std::optional<std::string> RemoteAddress();
+	// Address of the local ICE candidate in use (the LAN or the Tailscale IP of this PC).
+	std::optional<std::string> LocalAddress();
 
 private:
 	PeerOptions options;

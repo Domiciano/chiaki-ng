@@ -52,6 +52,7 @@ Config Config::FromEnv()
 	c.rtc_port_max = EnvPort("BRIDGE_RTC_PORT_MAX", c.rtc_port_max);
 	c.announce_ip = Env("BRIDGE_ANNOUNCE_IP", "");
 	c.bind_ip = Env("BRIDGE_BIND_IP", "");
+	c.lan_ip = Env("BRIDGE_LAN_IP", "");
 	c.manual_hosts = SplitList(Env("BRIDGE_MANUAL_HOSTS", ""));
 	c.log_level = Env("BRIDGE_LOG_LEVEL", c.log_level);
 	c.tailscale_bin = Env("BRIDGE_TAILSCALE_BIN", "");

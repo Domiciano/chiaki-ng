@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #include "streamsession.hpp"
+#include "connection.hpp"
 
 #include <chiaki/audio.h>
 
@@ -282,7 +283,7 @@ void StreamSession::StatsLoop()
 			{"width", profile.width},
 			{"height", profile.height},
 		};
-		std::optional<std::string> remote;
+		std::optional<std::string> remote, local;
 		{
 			std::lock_guard<std::mutex> pl(peer_mutex);
 			if(peer)
@@ -290,8 +291,11 @@ void StreamSession::StatsLoop()
 				if(auto rtt = peer->Rtt())
 					s["rttMs"] = rtt->count();
 				remote = peer->RemoteAddress();
+				local = peer->LocalAddress();
 			}
 		}
+		if(local)
+			s["connection"] = ConnectionOf(*local, peer_options.lan_ip); // TS-19
 		if(tailscale && remote && (tick % 5 == 0))
 			ts_path = tailscale->PathTo(*remote); // every 5 s (TS-06)
 		s["tsPath"] = ts_path;

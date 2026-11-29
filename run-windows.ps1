@@ -4,7 +4,8 @@
 param(
 	[string]$DataDir = "$env:LOCALAPPDATA\chiaki-web\data",
 	[string]$ManualHosts = "192.168.1.2",
-	[string]$LogLevel = "info"
+	[string]$LogLevel = "info",
+	[string]$LanIp = ""   # this PC on the home LAN, for the "lan" connection mode (TS-19); empty = detect
 )
 $ErrorActionPreference = 'Stop'
 $ts = "C:\Program Files\Tailscale\tailscale.exe"
@@ -16,6 +17,16 @@ $env:BRIDGE_SIGNAL_BIND = '127.0.0.1'       # only tailscale serve / the local p
 $env:BRIDGE_SIGNAL_PORT = '8090'
 $env:BRIDGE_BIND_IP = $tsIp                 # single ICE candidate on the tunnel
 $env:BRIDGE_ANNOUNCE_IP = $tsIp
+if (-not $LanIp) {
+	# The address of this PC on the console's network: same /24 as the first manual host (the PS5).
+	# Other adapters with a gateway (ZeroTier, VPNs) don't count.
+	$ps5 = ($ManualHosts -split '[,; ]+' | Where-Object { $_ -match '^\d+\.\d+\.\d+\.\d+$' } | Select-Object -First 1)
+	if ($ps5) {
+		$prefix = $ps5.Substring(0, $ps5.LastIndexOf('.') + 1)
+		$LanIp = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress.StartsWith($prefix) } | Select-Object -First 1).IPAddress
+	}
+}
+$env:BRIDGE_LAN_IP = $LanIp
 $env:BRIDGE_RTC_PORT_MIN = '50000'
 $env:BRIDGE_RTC_PORT_MAX = '50100'
 $env:BRIDGE_MANUAL_HOSTS = $ManualHosts

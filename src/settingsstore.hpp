@@ -19,6 +19,7 @@ struct StreamSettings
 	int fps = 60;                    // 30, 60
 	int bitrate_kbps = 0;            // 0 = automatic (preset), else 2000..50000
 	std::string latency_mode = "balanced"; // "low" (playout-delay 0/0), "balanced" or "smooth" (TS-13)
+	std::string connection_mode = "auto";  // "auto", "lan", "tailscale" or "internet" (FS-17, TS-19)
 
 	ChiakiConnectVideoProfile VideoProfile() const;
 };

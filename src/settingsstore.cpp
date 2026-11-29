@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #include "settingsstore.hpp"
+#include "connection.hpp"
 #include "util.hpp"
 
 #include <fstream>
@@ -29,7 +30,7 @@ ChiakiConnectVideoProfile StreamSettings::VideoProfile() const
 
 nlohmann::json SettingsToJson(const StreamSettings &s)
 {
-	return {{"resolution", s.resolution}, {"fps", s.fps}, {"bitrateKbps", s.bitrate_kbps}, {"latencyMode", s.latency_mode}};
+	return {{"resolution", s.resolution}, {"fps", s.fps}, {"bitrateKbps", s.bitrate_kbps}, {"latencyMode", s.latency_mode}, {"connectionMode", s.connection_mode}};
 }
 
 std::optional<std::string> SettingsFromJson(const nlohmann::json &j, StreamSettings &out)
@@ -58,6 +59,12 @@ std::optional<std::string> SettingsFromJson(const nlohmann::json &j, StreamSetti
 		if(b != 0 && (b < 2000 || b > 50000))
 			return "bitrateKbps must be 0 (auto) or 2000..50000";
 		s.bitrate_kbps = b;
+	}
+	if(j.contains("connectionMode"))
+	{
+		if(!j["connectionMode"].is_string() || !IsConnectionMode(j["connectionMode"].get<std::string>()))
+			return "connectionMode must be auto, lan, tailscale or internet";
+		s.connection_mode = j["connectionMode"].get<std::string>();
 	}
 	if(j.contains("latencyMode"))
 	{

@@ -17,6 +17,7 @@ struct Config
 	uint16_t rtc_port_max = 50100;
 	std::string announce_ip; // empty = let ICE pick
 	std::string bind_ip;     // empty = all interfaces
+	std::string lan_ip;      // BRIDGE_LAN_IP: this PC on the home LAN, for the "lan" connection mode (TS-19)
 	std::vector<std::string> manual_hosts;
 	std::string log_level = "info";
 	std::string tailscale_bin; // empty = autodetect

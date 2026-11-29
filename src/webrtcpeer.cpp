@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #include "webrtcpeer.hpp"
+#include "connection.hpp"
 
 #include <cstdlib>
 
@@ -61,8 +62,12 @@ void WebRtcPeer::Start()
 			callbacks.on_local_description(d.typeString(), std::string(d));
 	});
 	pc->onLocalCandidate([this](rtc::Candidate c) {
+		std::string line = RewriteCandidate(std::string(c));
+		// Connection mode (TS-19): offer only the paths the mode allows (LAN and/or Tailscale).
+		if(!CandidateAllowed(line, options.allowed_ips))
+			return;
 		if(callbacks.on_local_candidate)
-			callbacks.on_local_candidate(RewriteCandidate(std::string(c)), c.mid());
+			callbacks.on_local_candidate(line, c.mid());
 	});
 	pc->onStateChange([this](rtc::PeerConnection::State s) {
 		const char *name = nullptr;
@@ -312,6 +317,16 @@ std::optional<std::chrono::milliseconds> WebRtcPeer::Rtt()
 	if(!pc || closed)
 		return std::nullopt;
 	return pc->rtt();
+}
+
+std::optional<std::string> WebRtcPeer::LocalAddress()
+{
+	if(!pc || closed)
+		return std::nullopt;
+	rtc::Candidate local, remote;
+	if(!pc->getSelectedCandidatePair(&local, &remote))
+		return std::nullopt;
+	return local.address();
 }
 
 std::optional<std::string> WebRtcPeer::RemoteAddress()

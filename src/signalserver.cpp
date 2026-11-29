@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #include "signalserver.hpp"
+#include "connection.hpp"
 #include "hex.hpp"
 
 #include <algorithm>
@@ -59,6 +60,14 @@ json BuildHostList(const std::vector<DiscoveredHost> &discovered, const std::vec
 			{"registered", true}, {"target", r.IsPs5() ? "ps5" : "ps4"},
 			{"manual", std::find(manual.begin(), manual.end(), r.last_address) != manual.end()}});
 	}
+	return list;
+}
+
+// Each console's connection mode (FS-17), so the card can say which path it will use.
+json SignalServer::WithConnectionModes(json list) const
+{
+	for(auto &h : list)
+		h["connectionMode"] = settings.Get(h.value("id", std::string())).connection_mode;
 	return list;
 }
 
@@ -247,7 +256,7 @@ void SignalServer::PushHosts()
 	auto discovered = discovery.Hosts();
 	for(const auto &d : discovered)
 		hosts.SetLastAddress(d.id, d.address);
-	Broadcast({{"type", "hosts.updated"}, {"hosts", BuildHostList(discovered, hosts.Hosts(), hosts.ManualAddresses())}});
+	Broadcast({{"type", "hosts.updated"}, {"hosts", WithConnectionModes(BuildHostList(discovered, hosts.Hosts(), hosts.ManualAddresses()))}});
 }
 
 std::string SignalServer::AddressFor(const RegisteredHost &h)
@@ -271,7 +280,7 @@ void SignalServer::OnMessage(const Ws &ws, const std::string &text)
 	if(type == "hosts.list")
 	{
 		Reply(ws, req, {{"type", "hosts.updated"},
-			{"hosts", BuildHostList(discovery.Hosts(), hosts.Hosts(), hosts.ManualAddresses())}});
+			{"hosts", WithConnectionModes(BuildHostList(discovery.Hosts(), hosts.Hosts(), hosts.ManualAddresses()))}});
 	}
 	else if(type == "hosts.add")
 	{
@@ -448,10 +457,22 @@ void SignalServer::StartSession(const Ws &ws, const json &req)
 	if(address.empty())
 		return Error(ws, req, "no_address", "No se conoce la dirección de la consola.");
 
+	// Connection mode (FS-17, TS-19): from the request, else the console's setting.
+	const StreamSettings host_settings = settings.Get(h->id);
+	std::string mode = req.value("connection", host_settings.connection_mode);
+	if(!IsConnectionMode(mode))
+		return Error(ws, req, "bad_connection", "Modo de conexión desconocido.");
+	std::string plan_error;
+	auto plan = PlanConnection(mode, config.bind_ip, config.announce_ip, config.lan_ip, &plan_error);
+	if(!plan)
+		return Error(ws, req, "connection_unavailable", plan_error);
+
 	uint64_t gen = ++session_generation;
 	PeerOptions po;
-	po.bind_ip = config.bind_ip;
-	po.announce_ip = config.announce_ip;
+	po.bind_ip = plan->bind_ip;
+	po.announce_ip = plan->announce_ip;
+	po.allowed_ips = plan->allowed_ips;
+	po.lan_ip = config.lan_ip;
 	po.port_min = config.rtc_port_min;
 	po.port_max = config.rtc_port_max;
 
@@ -473,7 +494,7 @@ void SignalServer::StartSession(const Ws &ws, const json &req)
 	session_host_id = h->id;
 	session_started_at = std::chrono::system_clock::now();
 	std::string error;
-	if(!session->Start(*h, address, settings.Get(req.value("hostId", std::string())), &error))
+	if(!session->Start(*h, address, host_settings, &error))
 	{
 		session.reset();
 		session_owner.reset();

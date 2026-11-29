@@ -110,6 +110,7 @@ int main(int argc, char **argv)
 	CHIAKI_LOGI(&log, "ICE bind %s, announce %s, UDP %u-%u",
 		config.bind_ip.empty() ? "(all)" : config.bind_ip.c_str(),
 		config.announce_ip.empty() ? "(auto)" : config.announce_ip.c_str(), config.rtc_port_min, config.rtc_port_max);
+	CHIAKI_LOGI(&log, "LAN connection mode: %s", config.lan_ip.empty() ? "off (BRIDGE_LAN_IP unset)" : config.lan_ip.c_str());
 
 	std::signal(SIGINT, OnSignal);
 	std::signal(SIGTERM, OnSignal);

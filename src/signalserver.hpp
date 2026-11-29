@@ -41,6 +41,7 @@ public:
 	void Stop();
 
 private:
+	nlohmann::json WithConnectionModes(nlohmann::json list) const;
 	using Ws = std::shared_ptr<rtc::WebSocket>;
 
 	Config config;
