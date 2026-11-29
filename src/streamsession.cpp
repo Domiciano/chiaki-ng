@@ -208,6 +208,7 @@ void StreamSession::CreatePeer(const std::string &profile_level_id)
 	opts.h264_profile_level_id = profile_level_id;
 	opts.zero_playout_delay = zero_playout_delay;
 	opts.latency_mode = latency_mode;
+	opts.fps = profile.max_fps;
 	PeerCallbacks cb;
 	cb.on_local_description = [this](const std::string &type, const std::string &sdp) {
 		if(events.on_local_description)
@@ -424,7 +425,7 @@ bool StreamSession::VideoCb(uint8_t *buf, size_t size, int32_t frames_lost, bool
 	}
 	if(!p->MediaOpen())
 		return true;
-	p->SendVideo(frame.data(), frame.size());
+	p->SendVideo(frame.data(), frame.size(), frames_lost);
 	self->stat_frames++;
 	self->stat_bytes += frame.size();
 	self->wire_down += frame.size() + (frame.size() + kMaxRtpFragment - 1) / kMaxRtpFragment * kMediaPacketOverhead;

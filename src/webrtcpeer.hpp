@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #pragma once
 
+#include "frameclock.hpp"
 #include <rtc/rtc.hpp>
 
 #include "audioframe.hpp"
@@ -32,6 +33,7 @@ struct PeerOptions
 	std::string latency_mode = "balanced"; // announced in the offer (a=x-chiaki-latency-mode), TS-13
 	std::vector<std::string> allowed_ips;   // only host candidates on these addresses are offered (TS-19)
 	std::string lan_ip;                     // to tell a LAN session from a Tailscale one
+	double fps = 60;                        // video stamps by frame position (FrameClock, TS-13)
 };
 
 struct PeerCallbacks
@@ -58,7 +60,7 @@ public:
 	void Close();
 
 	// Annex-B H.264 access unit. Thread-safe.
-	void SendVideo(const uint8_t *data, size_t size);
+	void SendVideo(const uint8_t *data, size_t size, int32_t frames_lost = 0);
 	// One Opus packet, `samples` per channel at 48 kHz. Thread-safe.
 	void SendAudio(const uint8_t *data, size_t size, uint32_t samples);
 	void SendControl(const std::string &json);
@@ -88,6 +90,7 @@ private:
 	uint16_t audio_seq = 0;
 	std::atomic<bool> video_open{false}, audio_open{false}, closed{false};
 	std::chrono::steady_clock::time_point t0;
+	FrameClock frame_clock{60};
 	uint32_t audio_ts = 0;
 	std::vector<std::pair<int, std::string>> video_pts; // offered H.264 payload type -> profile-level-id
 	std::string negotiated_profile;                     // empty if the browser rejected the video

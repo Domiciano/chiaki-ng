@@ -2,6 +2,7 @@
 // Bridge unit tests (TS-07): input codec against shared vectors, stores, signaling helpers.
 
 #include "audioframe.hpp"
+#include "frameclock.hpp"
 #include "connection.hpp"
 #include "psnauth.hpp"
 #include "desktopimport.hpp"
@@ -17,6 +18,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -436,6 +438,38 @@ static void TestAudioDcFrame()
 	CHECK(f[8] == 0xfc && f[10] == 0xfe);
 }
 
+static void TestFrameClock()
+{
+	auto same = [](double a, double b) { return std::fabs(a - b) < 0.001; };
+	FrameClock c(60);
+	CHECK(same(c.Next(10.0, 0), 10.0));
+	// Jittery arrivals get even stamps.
+	CHECK(same(c.Next(10.020, 0), 10.0 + 1.0 / 60));
+	CHECK(same(c.Next(10.030, 0), 10.0 + 2.0 / 60));
+	// Two lost frames advance the position.
+	CHECK(same(c.Next(10.083, 2), 10.0 + 5.0 / 60));
+	CHECK(c.Resyncs() == 0);
+	// A stall far beyond the drift limit re-anchors at arrival.
+	CHECK(same(c.Next(11.0, 0), 11.0));
+	CHECK(c.Resyncs() == 1);
+	// Arrival far behind the position (more frames than fps): re-anchor, never backwards.
+	double prev = c.Next(11.0 + 1.0 / 60, 0);
+	double t = c.Next(11.0 + 1.0 / 60 - 0.2, 100);
+	CHECK(t > prev);
+	// A clock 0.1% slow never resyncs: the anchor follows it.
+	FrameClock d(60);
+	uint64_t before = d.Resyncs();
+	double last = 0, maxdev = 0;
+	for(int i = 0; i < 60 * 120; i++)
+	{
+		double arrival = 5.0 + i * (1.001 / 60) + ((i % 3) - 1) * 0.003;
+		last = d.Next(arrival, 0);
+		maxdev = std::fmax(maxdev, std::fabs(last - arrival));
+	}
+	CHECK(d.Resyncs() == before);
+	CHECK(maxdev < 0.01);
+}
+
 int main()
 {
 	struct { const char *name; void (*fn)(); } tests[] = {
@@ -449,6 +483,7 @@ int main()
 		{"haptics", TestHaptics},
 		{"latency_mode", TestLatencyMode},
 		{"audio_dc_frame", TestAudioDcFrame},
+		{"frame_clock", TestFrameClock},
 		{"connection_modes", TestConnectionModes},
 		{"psn", TestPsn},
 		{"h264", TestH264},

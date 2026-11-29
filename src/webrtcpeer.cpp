@@ -183,6 +183,7 @@ void WebRtcPeer::Start()
 	});
 
 	t0 = std::chrono::steady_clock::now();
+	frame_clock = FrameClock(options.fps);
 	pc->setLocalDescription(rtc::Description::Type::Offer);
 }
 
@@ -251,13 +252,14 @@ void WebRtcPeer::Close()
 	}
 }
 
-void WebRtcPeer::SendVideo(const uint8_t *data, size_t size)
+void WebRtcPeer::SendVideo(const uint8_t *data, size_t size, int32_t frames_lost)
 {
 	if(!video_open || closed)
 		return;
 	std::lock_guard<std::mutex> lock(send_mutex);
-	// Timestamp from the monotonic clock when the frame arrives (TS-03).
-	std::chrono::duration<double> ts = std::chrono::steady_clock::now() - t0;
+	// Stamped by frame position, anchored to the monotonic clock (FrameClock, TS-13 §6).
+	std::chrono::duration<double> arrival = std::chrono::steady_clock::now() - t0;
+	std::chrono::duration<double> ts(frame_clock.Next(arrival.count(), frames_lost));
 	try
 	{
 		video->sendFrame(reinterpret_cast<const rtc::byte *>(data), size, rtc::FrameInfo(ts));
