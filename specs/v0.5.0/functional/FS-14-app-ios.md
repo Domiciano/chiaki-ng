@@ -2,11 +2,13 @@
 
 | ID | Versión | Estado | TS relacionadas |
 |---|---|---|---|
-| FS-14 | v0.5.0 | Borrador | [TS-16](../technical/TS-16-cascara-ios.md) |
+| FS-14 | v0.5.0 | Borrador | [TS-16](../technical/TS-16-cascara-ios.md), [TS-17](../technical/TS-17-cliente-ios-directo.md) |
 
 ## Objetivo
 
 Sentir en el iPhone y el iPad la vibración, los gatillos adaptativos y la luz del DualSense, que ningún navegador de iOS permite ([FS-05](../../v0.1.0/functional/FS-05-control-bluetooth.md) R4). La app nativa es solo una cáscara: carga la misma app web desde el PC de casa y añade lo que Safari no expone. Se instala con AltStore, sin App Store ni cuenta de desarrollador de pago.
+
+Es el **modo Nodo** de la app. La misma app tiene un **modo Directo** sin el PC ([FS-15](FS-15-app-ios-modos.md)), y el jugador elige el modo por consola.
 
 ## Actores
 
@@ -39,7 +41,7 @@ Jugador con iPhone o iPad y un DualSense conectado por Bluetooth. El PC de casa,
 
 ## Reglas
 
-- **R1:** la interfaz es la app web. La cáscara no tiene pantallas propias, salvo el aviso de A1 y el error de A3. Las mejoras de la app web llegan sin reinstalar.
+- **R1:** en modo Nodo la interfaz de la sesión es la app web. La pantalla de Consolas es nativa y compartida con el modo Directo (FS-15, TS-17 §2), y además están el aviso de A1 y el error de A3. Las mejoras de la app web llegan sin reinstalar.
 - **R2:** la cáscara solo se reinstala si cambia su parte nativa (versión propia en `VERSION` del repositorio de la cáscara).
 - **R3:** la app web detecta la cáscara y le pasa la vibración, los gatillos, la luz y el número de jugador. En Safari todo sigue igual que hoy.
 - **R4:** la intensidad de la vibración de Ajustes ([FS-06](../../v0.1.0/functional/FS-06-ajustes.md)) se aplica también en la cáscara.

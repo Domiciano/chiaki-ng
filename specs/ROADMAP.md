@@ -42,13 +42,23 @@ Criterios de salida:
 
 ## v0.5.0 · App para iPhone y iPad
 
-Cáscara nativa de iOS (repositorio hermano `stream-ios-shell`) que carga la misma app web y añade la vibración, los gatillos adaptativos y la luz del DualSense, que ningún navegador de iOS permite. Se instala con AltStore y un Apple ID gratuito; AltServer en el PC renueva la firma de 7 días solo, en la Wi-Fi de casa.
+App nativa de iOS (repositorio hermano `stream-ios`) con dos modos por consola: **Nodo**, que carga la misma app web del PC de casa y añade la vibración, los gatillos adaptativos y la luz del DualSense (que ningún navegador de iOS permite), y **Directo**, que conecta con el PS5 sin el PC usando `chiaki-lib`, como chiaki o PS Remote Play. Se instala con AltStore y un Apple ID gratuito; AltServer en el PC renueva la firma de 7 días solo, en la Wi-Fi de casa.
 
-**Puerta de viabilidad:** el spike `T-501` de [v0.5.0/devprogress.md](v0.5.0/devprogress.md): el DualSense vibra en el iPhone desde la cáscara instalada con AltStore.
+**Puertas de viabilidad** ([v0.5.0/devprogress.md](v0.5.0/devprogress.md)): `T-501`, el DualSense vibra en el iPhone desde la cáscara instalada con AltStore; y `T-509`, `chiaki-lib` compila para iOS y conecta con el PS5.
 
 Criterios de salida:
-- Todos los CA de FS-14 se cumplen en el iPhone con el DualSense.
+- Todos los CA de FS-14 y FS-15 se cumplen en el iPhone con el DualSense.
 - La app web en Safari sigue funcionando igual.
+
+## v0.6.0 · App para SteamOS
+
+chiaki-ng con un segundo transporte: en cada consola se elige **Directo** (chiaki-ng de siempre, como Remote Play) o **Nodo** (la sesión llega del puente en el PC de casa, por WebRTC). Así se juega fuera de casa con solo Tailscale y se lleva el control de datos. El código va en este proyecto `chiaki-ng`, rama `steamos-node`, detrás de `CHIAKI_GUI_ENABLE_NODE`, y se distribuye como Flatpak.
+
+**Puerta de viabilidad:** el spike `T-601` de [v0.6.0/devprogress.md](v0.6.0/devprogress.md): video del puente decodificado y pintado en el Steam Deck con libdatachannel, con latencia dentro de CA-16.5.
+
+Criterios de salida:
+- Todos los CA de FS-16 se cumplen en el Steam Deck.
+- chiaki-ng sin la opción de Nodo se comporta igual que antes.
 
 ## Más adelante (sin versión asignada)
 

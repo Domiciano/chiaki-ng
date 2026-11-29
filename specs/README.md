@@ -22,7 +22,8 @@
 | [v0.2.0](v0.2.0/devprogress.md) | (Opcional) Remoto vía PSN: login Sony, conexión por hole-punch, TURN | FS-07..FS-08, TS-08..TS-09 |
 | [v0.3.0](v0.3.0/devprogress.md) | DualSense completo, micrófono, calidad HEVC | FS-09..FS-11, TS-10..TS-12 |
 | [v0.4.0](v0.4.0/devprogress.md) | PC con Sunshine (protocolo de Moonlight): ratón, teclado y touch | FS-12..FS-13, TS-14..TS-15 |
-| [v0.5.0](v0.5.0/devprogress.md) | App para iPhone y iPad: cáscara nativa con vibración, gatillos y luz del DualSense, instalada con AltStore | FS-14, TS-16 |
+| [v0.5.0](v0.5.0/devprogress.md) | App para iPhone y iPad, instalada con AltStore: modo Nodo (app web con vibración, gatillos y luz del DualSense) o modo Directo al PS5 con `chiaki-lib` | FS-14..FS-15, TS-16..TS-17 |
+| [v0.6.0](v0.6.0/devprogress.md) | App para SteamOS: chiaki-ng con modo Directo o modo Nodo (WebRTC desde el puente) | FS-16, TS-18 |
 
 Hoja de ruta y criterios de salida: [ROADMAP.md](ROADMAP.md).
 

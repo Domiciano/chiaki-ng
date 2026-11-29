@@ -1,6 +1,6 @@
 # devprogress · stream-web v0.5.0 (app para iPhone y iPad)
 
-Alcance: [ROADMAP](../ROADMAP.md#v050--app-para-iphone-y-ipad). Specs: FS-14, TS-16. Depende de v0.1.0; los gatillos adaptativos y la luz usan los mensajes de v0.3.0 (TS-10).
+Alcance: [ROADMAP](../ROADMAP.md#v050--app-para-iphone-y-ipad). Specs: FS-14, FS-15, TS-16, TS-17. Depende de v0.1.0; los gatillos adaptativos y la luz usan los mensajes de v0.3.0 (TS-10).
 
 ## Tareas
 
@@ -13,6 +13,12 @@ Alcance: [ROADMAP](../ROADMAP.md#v050--app-para-iphone-y-ipad). Specs: FS-14, TS
 | T-505 | TS-16 | Aviso de caducidad de la firma en Consolas (`expiresAt`) y error de conexión con reintento | PENDIENTE | | A1, A3 |
 | T-507 | TS-16, FS-14 | "App para iPhone" en Ajustes: guía de AltStore, botones `altstore://source` / `altstore://install`, `source.json` e `.ipa` servidos por `server.mjs` | PENDIENTE | | CA-14.8, CA-14.9, A5 |
 | T-506 | TS-16, FS-14 | Latencia de la cáscara frente a Safari, con cámara | PENDIENTE | | CA-14.7 |
+| T-509 | TS-17 | **Spike del modo Directo:** compilar `chiaki-lib` (OpenSSL, Opus) como XCFramework para iOS, conectar al PS5 en la Wi-Fi de casa y mostrar video con `AVSampleBufferDisplayLayer`; comprobar el descubrimiento unicast sin el *entitlement* de multicast. **Puerta: si `chiaki-lib` no compila o no conecta, se revisa FS-15** | PENDIENTE | | En el Mac del jugador |
+| T-510 | TS-17, FS-15 | Pantalla de Consolas nativa: consolas del nodo y directas unidas por MAC, selector Automático / Nodo / Directo | PENDIENTE | | CA-15.3 |
+| T-511 | TS-17 | Sesión directa: video, audio con la cola de chiaki, entrada (`GCController`, teclado, táctil), hápticos, gatillos, diálogos | PENDIENTE | | CA-15.1, CA-15.4, CA-15.7 |
+| T-508 | TS-17 | Puente: `hosts.export` (solo red de casa o Tailscale, con log sin claves) y `usage.add` para sesiones directas | PENDIENTE | | CA-15.2, CA-15.7 |
+| T-512 | TS-17 | Directo fuera de casa: el PC como *subnet router* de Tailscale (`192.168.1.0/24`), medir pérdidas por MTU 1280 | PENDIENTE | | CA-15.6. Cambia la red: requiere confirmación del jugador |
+| T-513 | TS-17, FS-15 | Latencia con cámara: Directo frente a Nodo y frente a chiaki-ng de escritorio | PENDIENTE | | CA-15.5 |
 
 ## Trazabilidad de criterios de aceptación
 
@@ -24,10 +30,16 @@ Alcance: [ROADMAP](../ROADMAP.md#v050--app-para-iphone-y-ipad). Specs: FS-14, TS
 | CA-14.6 | T-502 |
 | CA-14.7 | T-506 |
 | CA-14.8, CA-14.9 | T-507 |
+| CA-15.1, CA-15.4 | T-509, T-511 |
+| CA-15.2 | T-508 |
+| CA-15.3 | T-510 |
+| CA-15.5 | T-513 |
+| CA-15.6 | T-512 |
+| CA-15.7 | T-508, T-511 |
 
 ## Criterios de salida de la versión
 
-- [ ] Todos los CA de FS-14 se cumplen en el iPhone del jugador con su DualSense.
+- [ ] Todos los CA de FS-14 y FS-15 se cumplen en el iPhone del jugador con su DualSense.
 - [ ] La app web en Safari sigue funcionando igual sin la cáscara.
 
 ## Bitácora
@@ -36,3 +48,4 @@ Alcance: [ROADMAP](../ROADMAP.md#v050--app-para-iphone-y-ipad). Specs: FS-14, TS
 |---|---|
 | 2026-11-21 | Specs creadas. Motivo: ningún navegador de iOS puede hacer vibrar el mando (WebKit sin `vibrationActuator` en iOS). El jugador eligió AltStore con Apple ID gratuito: firma de 7 días renovada sola por AltServer en el PC. |
 | 2026-11-21 | Decisión: la cáscara se compila en el Mac del jugador con Xcode, no en GitHub Actions. v0.5.0 queda en espera hasta que el jugador lo indique. |
+| 2026-11-29 | El jugador pide que la app de iPhone elija entre el nodo (PC de casa) y una conexión directa al PS5, como chiaki o PS Remote Play. Se añaden FS-15 y TS-17: modo Directo con `chiaki-lib` compilada para iOS, VideoToolbox y la cola de audio de chiaki. El repositorio pasa a llamarse `stream-ios`. Sigue en espera hasta que el jugador lo indique. |
