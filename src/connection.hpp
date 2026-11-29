@@ -57,9 +57,12 @@ inline std::optional<ConnectionPlan> PlanConnection(const std::string &mode, con
 		return p;
 	}
 	if(mode == "internet")
-		*error = "El modo Internet usa un nodo fuera de la red del PS5 y la sesión de PlayStation; este nodo aún no lo tiene.";
-	else
-		*error = "Modo de conexión desconocido.";
+	{
+		// Bridge ⇄ PS5 through PSN. The browser usually sits next to this node (a laptop away
+		// from home): any local path to it will do.
+		return p;
+	}
+	*error = "Modo de conexión desconocido.";
 	return std::nullopt;
 }
 

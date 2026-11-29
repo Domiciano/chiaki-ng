@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #include "signalserver.hpp"
 #include "connection.hpp"
+
+#include <chiaki/remote/holepunch.h>
 #include "hex.hpp"
 
 #include <algorithm>
@@ -63,6 +65,62 @@ json BuildHostList(const std::vector<DiscoveredHost> &discovered, const std::vec
 	return list;
 }
 
+json SignalServer::PsnStatus() const
+{
+	auto t = psn.Get();
+	json st = {{"type", "psn.status"}, {"linked", t.has_value()}};
+	if(t)
+		st["accountId"] = t->account_id;
+	return st;
+}
+
+// chiaki_holepunch_list_devices (as chiaki-ng's QmlBackend::updatePsnHostsThread): the PS5s of
+// the account with remote play on. Blocking HTTP.
+bool SignalServer::ListPsnDevices(const std::string &token, json &out, std::string *error)
+{
+	ChiakiHolepunchDeviceInfo *devs = nullptr;
+	size_t n = 0;
+	ChiakiErrorCode err = CHIAKI_ERR_UNKNOWN;
+	for(int i = 0; i < 3 && err != CHIAKI_ERR_SUCCESS; i++)
+		err = chiaki_holepunch_list_devices(token.c_str(), CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS5, &devs, &n, log);
+	if(err != CHIAKI_ERR_SUCCESS)
+	{
+		if(error)
+			*error = "PlayStation Network no devolvió las consolas de la cuenta.";
+		return false;
+	}
+	for(size_t i = 0; i < n; i++)
+		out.push_back({{"duid", HexEncode(devs[i].device_uid, sizeof(devs[i].device_uid))}, {"name", std::string(devs[i].device_name)},
+			{"remotePlay", devs[i].remoteplay_enabled}});
+	chiaki_holepunch_free_device_list(&devs);
+	return true;
+}
+
+// The console's PSN device id: matched by name with the registered console, as chiaki-ng does.
+std::optional<std::string> SignalServer::PsnDuidFor(const std::string &token, const std::string &nickname, std::string *error)
+{
+	json devices = json::array();
+	if(!ListPsnDevices(token, devices, error))
+		return std::nullopt;
+	std::optional<std::string> only;
+	int with_remote_play = 0;
+	for(const auto &d : devices)
+	{
+		if(!d.value("remotePlay", false))
+			continue;
+		with_remote_play++;
+		only = d.value("duid", std::string());
+		if(d.value("name", std::string()) == nickname)
+			return d.value("duid", std::string());
+	}
+	if(with_remote_play == 1)
+		return only; // renamed console: the account has just one
+	if(error)
+		*error = with_remote_play ? "La consola \"" + nickname + "\" no está en tu cuenta de PlayStation con el nombre con que se registró."
+								  : "Tu cuenta de PlayStation no tiene ningún PS5 con Uso a distancia activado.";
+	return std::nullopt;
+}
+
 // Each console's connection mode (FS-17), so the card can say which path it will use.
 json SignalServer::WithConnectionModes(json list) const
 {
@@ -78,8 +136,10 @@ SignalServer::SignalServer(Config cfg, ChiakiLog *log)
 	  usage((std::filesystem::path(config.data_dir) / "usage.json").string()),
 	  tailscale(config.tailscale_bin),
 	  discovery(log, [this](const std::vector<DiscoveredHost> &) { Post([this]() { PushHosts(); }); }),
-	  regist(log)
+	  regist(log),
+	  psn((std::filesystem::path(config.data_dir) / "psn.json").string())
 {
+	psn.Load();
 }
 
 SignalServer::~SignalServer() { Stop(); }
@@ -422,6 +482,63 @@ void SignalServer::OnMessage(const Ws &ws, const std::string &text)
 	{
 		StartSession(ws, req);
 	}
+	else if(type == "psn.status")
+	{
+		Reply(ws, req, PsnStatus());
+	}
+	else if(type == "psn.login_url")
+	{
+		Reply(ws, req, {{"type", "psn.login_url"}, {"url", PsnLoginUrl()}});
+	}
+	else if(type == "psn.link")
+	{
+		std::string url = req.value("redirectUrl", std::string());
+		if(!PsnCodeFromRedirect(url))
+			return Error(ws, req, "bad_redirect",
+				"Esa no es la dirección de PlayStation con el código. Copia la dirección completa de la página a la que llegas tras iniciar sesión.");
+		json rq = req;
+		std::thread([this, ws, rq, url]() {
+			std::string err;
+			bool ok = psn.Link(url, &err);
+			Post([this, ws, rq, ok, err]() {
+				if(!ok)
+					return Error(ws, rq, "psn_link_failed", err);
+				CHIAKI_LOGI(log, "PSN account linked");
+				json st = PsnStatus();
+				st["type"] = "psn.linked";
+				Reply(ws, rq, st);
+			});
+		}).detach();
+	}
+	else if(type == "psn.unlink")
+	{
+		psn.Clear();
+		CHIAKI_LOGI(log, "PSN account unlinked");
+		Reply(ws, req, PsnStatus());
+	}
+	else if(type == "psn.devices")
+	{
+		json rq = req;
+		std::thread([this, ws, rq]() {
+			std::string err;
+			json devices = json::array();
+			bool ok = false;
+			if(auto token = psn.AccessToken(&err))
+				ok = ListPsnDevices(*token, devices, &err);
+			Post([this, ws, rq, ok, devices, err]() {
+				if(!ok)
+					return Error(ws, rq, "psn_devices_failed", err);
+				json out = json::array();
+				for(auto d : devices)
+				{
+					if(auto h = hosts.FindByNickname(d.value("name", std::string())))
+						d["hostId"] = h->id;
+					out.push_back(d);
+				}
+				Reply(ws, rq, {{"type", "psn.devices"}, {"devices", out}});
+			});
+		}).detach();
+	}
 	else if(type == "sdp.answer")
 	{
 		if(session && session_owner == ws)
@@ -453,10 +570,6 @@ void SignalServer::StartSession(const Ws &ws, const json &req)
 	auto h = hosts.Find(req.value("hostId", std::string()));
 	if(!h)
 		return Error(ws, req, "not_registered", "La consola no está registrada.");
-	std::string address = AddressFor(*h);
-	if(address.empty())
-		return Error(ws, req, "no_address", "No se conoce la dirección de la consola.");
-
 	// Connection mode (FS-17, TS-19): from the request, else the console's setting.
 	const StreamSettings host_settings = settings.Get(h->id);
 	std::string mode = req.value("connection", host_settings.connection_mode);
@@ -467,11 +580,50 @@ void SignalServer::StartSession(const Ws &ws, const json &req)
 	if(!plan)
 		return Error(ws, req, "connection_unavailable", plan_error);
 
+	if(mode == "internet")
+	{
+		// The token refresh and the console's PSN device id need HTTP: off the loop.
+		if(psn_resolving)
+			return Error(ws, req, "session_active", "Ya hay una conexión por internet en curso.");
+		psn_resolving = true;
+		RegisteredHost host = *h;
+		json rq = req;
+		ConnectionPlan pl = *plan;
+		std::thread([this, ws, rq, host, pl, host_settings]() {
+			std::string err;
+			auto token = psn.AccessToken(&err);
+			std::optional<std::string> duid;
+			if(token)
+				duid = PsnDuidFor(*token, host.nickname, &err);
+			Post([this, ws, rq, host, pl, host_settings, token, duid, err]() {
+				psn_resolving = false;
+				if(!token || !duid)
+					return Error(ws, rq, "internet_failed", err);
+				auto t = psn.Get();
+				PsnConnect pc{*token, *duid, t ? t->account_id : std::string(), host_settings.port_guessing};
+				LaunchSession(ws, rq, host, "", pl, host_settings, &pc);
+			});
+		}).detach();
+		return;
+	}
+
+	std::string address = AddressFor(*h);
+	if(address.empty())
+		return Error(ws, req, "no_address", "No se conoce la dirección de la consola.");
+	LaunchSession(ws, req, *h, address, *plan, host_settings, nullptr);
+}
+
+void SignalServer::LaunchSession(const Ws &ws, const json &req, const RegisteredHost &host, const std::string &address,
+	const ConnectionPlan &plan, const StreamSettings &host_settings, const PsnConnect *psn_connect)
+{
+	if(session)
+		return Error(ws, req, "session_active", "Ya hay una sesión activa.");
+	const RegisteredHost *h = &host;
 	uint64_t gen = ++session_generation;
 	PeerOptions po;
-	po.bind_ip = plan->bind_ip;
-	po.announce_ip = plan->announce_ip;
-	po.allowed_ips = plan->allowed_ips;
+	po.bind_ip = plan.bind_ip;
+	po.announce_ip = plan.announce_ip;
+	po.allowed_ips = plan.allowed_ips;
 	po.lan_ip = config.lan_ip;
 	po.port_min = config.rtc_port_min;
 	po.port_max = config.rtc_port_max;
@@ -494,13 +646,16 @@ void SignalServer::StartSession(const Ws &ws, const json &req)
 	session_host_id = h->id;
 	session_started_at = std::chrono::system_clock::now();
 	std::string error;
-	if(!session->Start(*h, address, host_settings, &error))
+	if(!session->Start(*h, address, host_settings, &error, psn_connect))
 	{
 		session.reset();
 		session_owner.reset();
 		return Error(ws, req, "session_failed", error);
 	}
-	Reply(ws, req, {{"type", "session.started"}, {"hostId", h->id}});
+	json started = {{"type", "session.started"}, {"hostId", h->id}};
+	if(psn_connect)
+		started["connection"] = "internet"; // the browser waits longer for the video
+	Reply(ws, req, started);
 }
 
 void SignalServer::StopSession(bool sleep)

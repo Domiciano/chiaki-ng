@@ -67,7 +67,8 @@ add_library(chiaki-web-bridge-core STATIC
 	src/h264.cpp
 	src/tailscale.cpp
 	src/signalserver.cpp
-	src/desktopimport.cpp)
+	src/desktopimport.cpp
+	src/psnauth.cpp)
 target_include_directories(chiaki-web-bridge-core PUBLIC src)
 target_compile_definitions(chiaki-web-bridge-core PUBLIC CHIAKI_WEB_VERSION="${CHIAKI_WEB_VERSION}")
 target_link_libraries(chiaki-web-bridge-core PUBLIC chiaki-lib LibDataChannel::LibDataChannelStatic nlohmann_json::nlohmann_json)

@@ -3,6 +3,7 @@
 
 #include "audioframe.hpp"
 #include "connection.hpp"
+#include "psnauth.hpp"
 #include "desktopimport.hpp"
 #include "h264.hpp"
 #include "hapticsrumble.hpp"
@@ -383,7 +384,8 @@ static void TestConnectionModes()
 	auto au_no_lan = PlanConnection("auto", "100.1.2.3", "100.1.2.3", "", &err);
 	CHECK(au_no_lan && au_no_lan->bind_ip == "100.1.2.3");
 	CHECK(!PlanConnection("lan", "100.1.2.3", "100.1.2.3", "", &err) && !err.empty());
-	CHECK(!PlanConnection("internet", "100.1.2.3", "100.1.2.3", "192.168.1.3", &err));
+	auto inet = PlanConnection("internet", "100.1.2.3", "100.1.2.3", "192.168.1.3", &err);
+	CHECK(inet && inet->bind_ip.empty() && inet->allowed_ips.empty());
 	const std::string c = "candidate:1 1 UDP 2122317823 192.168.1.3 50001 typ host";
 	CHECK(CandidateAddress(c) == "192.168.1.3");
 	CHECK(CandidateAllowed(c, {"192.168.1.3"}));
@@ -395,6 +397,32 @@ static void TestConnectionModes()
 	CHECK(s.connection_mode == "auto");
 	CHECK(!SettingsFromJson({{"connectionMode", "lan"}}, s) && s.connection_mode == "lan");
 	CHECK(SettingsFromJson({{"connectionMode", "wifi"}}, s).has_value());
+}
+
+static void TestPsn()
+{
+	const std::string base = "https://remoteplay.dl.playstation.net/remoteplay/redirect?";
+	CHECK(PsnCodeFromRedirect(base + "code=v3.AbC-_9&cid=x") == std::optional<std::string>("v3.AbC-_9"));
+	CHECK(PsnCodeFromRedirect(base + "cid=x&code=abc#frag") == std::optional<std::string>("abc"));
+	CHECK(!PsnCodeFromRedirect(base + "cid=x"));
+	CHECK(!PsnCodeFromRedirect("https://evil.example/remoteplay/redirect?code=abc"));
+	CHECK(!PsnCodeFromRedirect("https://remoteplay.dl.playstation.net.evil.example/remoteplay/redirect?code=abc"));
+	CHECK(!PsnCodeFromRedirect(base + "code=a%20b"));
+	// user_id 1 -> 8 little-endian bytes 01 00 .. 00
+	CHECK(PsnAccountIdFromUserId("1") == std::optional<std::string>("AQAAAAAAAAA="));
+	CHECK(!PsnAccountIdFromUserId("12a"));
+	CHECK(!PsnAccountIdFromUserId(""));
+	PsnTokens t{"a", "r", 123, "AQAAAAAAAAA="};
+	auto back = PsnTokensFromJson(PsnTokensToJson(t));
+	CHECK(back && back->refresh_token == "r" && back->expires_at == 123 && back->account_id == t.account_id);
+	CHECK(!PsnTokensFromJson(json::object()));
+	const std::string url = PsnLoginUrl();
+	CHECK(url.rfind("https://auth.api.sonyentertainmentnetwork.com/2.0/oauth/authorize?", 0) == 0);
+	CHECK(url.find("client_id=ba495a24-818c-472b-b12d-ff231c1b5745") != std::string::npos);
+	CHECK(url.find("&duid=") != std::string::npos);
+	StreamSettings s;
+	CHECK(!SettingsFromJson({{"portGuessing", true}}, s) && s.port_guessing);
+	CHECK(SettingsFromJson({{"portGuessing", "yes"}}, s).has_value());
 }
 
 static void TestAudioDcFrame()
@@ -422,6 +450,7 @@ int main()
 		{"latency_mode", TestLatencyMode},
 		{"audio_dc_frame", TestAudioDcFrame},
 		{"connection_modes", TestConnectionModes},
+		{"psn", TestPsn},
 		{"h264", TestH264},
 		{"tailscale_path", TestTailscalePath},
 		{"qt_bytearray", TestQtByteArray},

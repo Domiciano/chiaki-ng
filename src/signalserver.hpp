@@ -6,6 +6,9 @@
 #include "hoststore.hpp"
 #include "registservice.hpp"
 #include "settingsstore.hpp"
+#include "psnauth.hpp"
+#include "connection.hpp"
+#include "streamsession.hpp"
 #include "usagestore.hpp"
 #include "streamsession.hpp"
 #include "tailscale.hpp"
@@ -86,6 +89,13 @@ private:
 	void EndSession(uint64_t generation, const std::string &reason, const std::string &text, bool notify);
 	void StopSession(bool sleep);
 	std::string AddressFor(const RegisteredHost &h);
+	PsnStore psn;
+	bool psn_resolving = false;
+	nlohmann::json PsnStatus() const;
+	bool ListPsnDevices(const std::string &token, nlohmann::json &out, std::string *error);
+	std::optional<std::string> PsnDuidFor(const std::string &token, const std::string &nickname, std::string *error);
+	void LaunchSession(const Ws &ws, const nlohmann::json &req, const RegisteredHost &host, const std::string &address,
+		const ConnectionPlan &plan, const StreamSettings &host_settings, const PsnConnect *psn_connect);
 };
 
 } // namespace bridge

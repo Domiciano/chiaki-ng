@@ -48,6 +48,7 @@ public:
 	std::vector<RegisteredHost> Hosts() const;
 	std::optional<RegisteredHost> Find(const std::string &id) const;
 	std::optional<RegisteredHost> FindByAddress(const std::string &address) const;
+	std::optional<RegisteredHost> FindByNickname(const std::string &nickname) const;
 	void Upsert(const RegisteredHost &h);
 	bool Remove(const std::string &id);
 	void SetLastAddress(const std::string &id, const std::string &address);

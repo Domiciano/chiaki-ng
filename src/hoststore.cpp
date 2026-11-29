@@ -154,6 +154,15 @@ std::optional<RegisteredHost> HostStore::FindByAddress(const std::string &addres
 	return std::nullopt;
 }
 
+std::optional<RegisteredHost> HostStore::FindByNickname(const std::string &nickname) const
+{
+	std::lock_guard<std::mutex> lock(mutex);
+	for(const auto &h : hosts)
+		if(h.nickname == nickname)
+			return h;
+	return std::nullopt;
+}
+
 void HostStore::Upsert(const RegisteredHost &h)
 {
 	std::lock_guard<std::mutex> lock(mutex);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 #include "streamsession.hpp"
 #include "connection.hpp"
+#include "hex.hpp"
 
 #include <chiaki/audio.h>
 
@@ -31,6 +32,10 @@ StreamSession::~StreamSession()
 	if(stats_thread.joinable())
 		stats_thread.join();
 
+	if(psn_connecting && holepunch)
+		chiaki_holepunch_main_thread_cancel(holepunch, true);
+	if(psn_thread.joinable())
+		psn_thread.join();
 	if(session_started)
 	{
 		chiaki_session_stop(&session);
@@ -48,7 +53,8 @@ StreamSession::~StreamSession()
 		chiaki_session_fini(&session);
 }
 
-bool StreamSession::Start(const RegisteredHost &host, const std::string &address, const StreamSettings &settings, std::string *error)
+bool StreamSession::Start(const RegisteredHost &host, const std::string &address, const StreamSettings &settings, std::string *error,
+	const PsnConnect *psn)
 {
 	host_address = address;
 	profile = settings.VideoProfile();
@@ -72,10 +78,31 @@ bool StreamSession::Start(const RegisteredHost &host, const std::string &address
 	info.enable_idr_on_fec_failure = true;
 	if(host.psn_account_id)
 		std::memcpy(info.psn_account_id, host.psn_account_id->data(), CHIAKI_PSN_ACCOUNT_ID_SIZE);
+	if(psn)
+	{
+		// Same order as chiaki-ng's StreamSession::InitiatePsnConnection (TS-19).
+		holepunch = chiaki_holepunch_session_init(psn->token.c_str(), log);
+		if(!holepunch)
+		{
+			if(error)
+				*error = "No se pudo iniciar la conexión por PlayStation Network.";
+			return false;
+		}
+		chiaki_holepunch_session_force_port_guessing(holepunch, psn->port_guessing);
+		info.holepunch_session = holepunch;
+		auto acc = Base64Decode(psn->account_id);
+		if(acc && acc->size() == CHIAKI_PSN_ACCOUNT_ID_SIZE)
+			std::memcpy(info.psn_account_id, acc->data(), CHIAKI_PSN_ACCOUNT_ID_SIZE);
+	}
 
 	ChiakiErrorCode err = chiaki_session_init(&session, &info, log);
 	if(err != CHIAKI_ERR_SUCCESS)
 	{
+		if(holepunch)
+		{
+			chiaki_holepunch_session_fini(holepunch); // chiaki_session_fini would own it
+			holepunch = nullptr;
+		}
 		if(error)
 			*error = std::string("session init failed: ") + chiaki_error_string(err);
 		return false;
@@ -96,6 +123,18 @@ bool StreamSession::Start(const RegisteredHost &host, const std::string &address
 	chiaki_session_set_video_sample_cb(&session, VideoCb, this);
 	chiaki_session_set_event_cb(&session, EventCb, this);
 
+	if(psn)
+	{
+		// Hole punching takes seconds: off the signaling thread, then chiaki_session_start.
+		CHIAKI_LOGI(log, "Connecting to the console through PSN (%ux%u@%u, %u kbps)", profile.width, profile.height, profile.max_fps, profile.bitrate);
+		if(events.on_state)
+			events.on_state("connecting");
+		psn_connecting = true;
+		psn_thread = std::thread(&StreamSession::PsnConnectAndStart, this, psn->duid_hex);
+		stats_thread = std::thread(&StreamSession::StatsLoop, this);
+		return true;
+	}
+
 	err = chiaki_session_start(&session);
 	if(err != CHIAKI_ERR_SUCCESS)
 	{
@@ -112,8 +151,50 @@ bool StreamSession::Start(const RegisteredHost &host, const std::string &address
 	return true;
 }
 
+void StreamSession::PsnConnectAndStart(std::string duid_hex)
+{
+	// chiaki-ng: StreamSession::ConnectPsnConnection, then Start().
+	const char *step = "";
+	ChiakiErrorCode err = CHIAKI_ERR_SUCCESS;
+	auto duid = HexDecode(duid_hex);
+	if(!duid || duid->empty())
+	{
+		step = "duid";
+		err = CHIAKI_ERR_INVALID_DATA;
+	}
+	if(err == CHIAKI_ERR_SUCCESS && (err = chiaki_holepunch_upnp_discover(holepunch)) != CHIAKI_ERR_SUCCESS)
+		step = "upnp";
+	if(err == CHIAKI_ERR_SUCCESS && (err = chiaki_holepunch_session_create(holepunch)) != CHIAKI_ERR_SUCCESS)
+		step = "create";
+	if(err == CHIAKI_ERR_SUCCESS && (err = holepunch_session_create_offer(holepunch)) != CHIAKI_ERR_SUCCESS)
+		step = "offer";
+	if(err == CHIAKI_ERR_SUCCESS && (err = chiaki_holepunch_session_start(holepunch, duid->data(), CHIAKI_HOLEPUNCH_CONSOLE_TYPE_PS5)) != CHIAKI_ERR_SUCCESS)
+		step = "start";
+	if(err == CHIAKI_ERR_SUCCESS && (err = chiaki_holepunch_session_punch_hole(holepunch, CHIAKI_HOLEPUNCH_PORT_TYPE_CTRL)) != CHIAKI_ERR_SUCCESS)
+		step = "punch ctrl";
+	if(err == CHIAKI_ERR_SUCCESS && (err = chiaki_session_start(&session)) != CHIAKI_ERR_SUCCESS)
+		step = "session start";
+	if(err != CHIAKI_ERR_SUCCESS)
+	{
+		psn_connecting = false;
+		CHIAKI_LOGE(log, "PSN connection failed at %s: %s", step, chiaki_error_string(err));
+		End(err == CHIAKI_ERR_CANCELED ? "stopped" : "internet_failed",
+			err == CHIAKI_ERR_CANCELED ? "Sesión detenida."
+				: std::string("No se pudo conectar por internet con el PS5 (") + step + "). Prueba con Tailscale o revisa UPnP en el router de casa.");
+		return;
+	}
+	session_started = true;
+	psn_connecting = false;
+	CHIAKI_LOGI(log, "Session started through PSN");
+}
+
 void StreamSession::Stop(bool sleep)
 {
+	if(psn_connecting && holepunch)
+	{
+		chiaki_holepunch_main_thread_cancel(holepunch, true);
+		return;
+	}
 	if(!session_started)
 		return;
 	if(sleep)

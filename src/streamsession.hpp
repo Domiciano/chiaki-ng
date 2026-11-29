@@ -11,6 +11,7 @@
 #include "webrtcpeer.hpp"
 
 #include <chiaki/session.h>
+#include <chiaki/remote/holepunch.h>
 
 #include <atomic>
 #include <chrono>
@@ -33,6 +34,15 @@ struct SessionEvents
 	std::function<void(const std::string &reason, const std::string &text)> on_ended;
 };
 
+// "internet" mode (TS-09, TS-19): reach the console through PSN instead of the LAN.
+struct PsnConnect
+{
+	std::string token;      // PSN access token, fresh
+	std::string duid_hex;   // the console's device id, from chiaki_holepunch_list_devices
+	std::string account_id; // base64, 8 bytes
+	bool port_guessing = false;
+};
+
 // One ChiakiSession with the console bridged to one WebRtcPeer (TS-02, TS-03).
 class StreamSession
 {
@@ -40,7 +50,8 @@ public:
 	StreamSession(ChiakiLog *log, PeerOptions peer_options, const Tailscale *tailscale, SessionEvents events);
 	~StreamSession(); // stops and joins
 
-	bool Start(const RegisteredHost &host, const std::string &address, const StreamSettings &settings, std::string *error);
+	bool Start(const RegisteredHost &host, const std::string &address, const StreamSettings &settings, std::string *error,
+		const PsnConnect *psn = nullptr);
 	void Stop(bool sleep);
 
 	void OnRemoteAnswer(const std::string &sdp);
@@ -58,7 +69,12 @@ private:
 
 	ChiakiSession session = {};
 	bool session_inited = false;
-	bool session_started = false;
+	std::atomic<bool> session_started{false};
+	// internet mode: the hole punching runs on its own thread before chiaki_session_start
+	ChiakiHolepunchSession holepunch = nullptr;
+	std::atomic<bool> psn_connecting{false};
+	std::thread psn_thread;
+	void PsnConnectAndStart(std::string duid_hex);
 	std::string host_address;
 	ChiakiConnectVideoProfile profile = {};
 	std::string latency_mode = "balanced";
