@@ -2,6 +2,7 @@
 #include "streamsession.hpp"
 #include "connection.hpp"
 #include "hex.hpp"
+#include "nativeevents.hpp"
 
 #include <chiaki/audio.h>
 
@@ -306,7 +307,7 @@ void StreamSession::SetLoginPin(const std::string &pin)
 void StreamSession::HandleInput(const uint8_t *data, size_t size)
 {
 	wire_up += size + kDataPacketOverhead;
-	auto msg = DecodeInputV1(data, size);
+	auto msg = DecodeInput(data, size);
 	if(!msg)
 	{
 		CHIAKI_LOGW(log, "Dropping input message (size %zu, version %u)", size, size ? data[0] : 0);
@@ -466,6 +467,14 @@ void StreamSession::EventCb(ChiakiEvent *event, void *user)
 		if(self->peer)
 			self->peer->SendControl(j.dump());
 	};
+	// DualSense events for native clients only (TS-18): browsers cannot use them.
+	auto send_native = [self](const nlohmann::json &j) {
+		std::lock_guard<std::mutex> lock(self->peer_mutex);
+		if(self->peer && self->peer->Native())
+			self->peer->SendControl(j.dump());
+	};
+	if(auto j = NativeEventJson(*event))
+		send_native(*j);
 	switch(event->type)
 	{
 		case CHIAKI_EVENT_CONNECTED:
@@ -521,6 +530,15 @@ void StreamSession::EventCb(ChiakiEvent *event, void *user)
 void StreamSession::HapticsFrameCb(uint8_t *buf, size_t size, void *user)
 {
 	auto self = static_cast<StreamSession *>(user);
+	{
+		// A native client plays the console's haptics itself (Steam Deck trackpads, DualSense).
+		std::lock_guard<std::mutex> lock(self->peer_mutex);
+		if(self->peer && self->peer->Native())
+		{
+			self->peer->SendHaptics(buf, size);
+			return;
+		}
+	}
 	std::optional<RumbleLevel> level;
 	{
 		std::lock_guard<std::mutex> lock(self->haptics_mutex);

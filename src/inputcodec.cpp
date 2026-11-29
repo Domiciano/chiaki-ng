@@ -90,6 +90,43 @@ void EncodeInputV1(uint16_t seq, const ChiakiControllerState &s, uint8_t out[INP
 	}
 }
 
+std::optional<InputMessage> DecodeInput(const uint8_t *buf, size_t size)
+{
+	if(size == INPUT_V2_SIZE && buf[0] == INPUT_V2_VERSION)
+	{
+		uint8_t v1[INPUT_V1_SIZE];
+		std::memcpy(v1, buf, INPUT_V1_SIZE);
+		v1[0] = INPUT_V1_VERSION;
+		auto m = DecodeInputV1(v1, INPUT_V1_SIZE);
+		if(!m)
+			return m;
+		// A native client always sends its real motion values, idle ones included.
+		m->state.gyro_x = F32(buf + 20);
+		m->state.gyro_y = F32(buf + 24);
+		m->state.gyro_z = F32(buf + 28);
+		m->state.accel_x = F32(buf + 32);
+		m->state.accel_y = F32(buf + 36);
+		m->state.accel_z = F32(buf + 40);
+		m->state.orient_x = F32(buf + 56);
+		m->state.orient_y = F32(buf + 60);
+		m->state.orient_z = F32(buf + 64);
+		m->state.orient_w = F32(buf + 68);
+		return m;
+	}
+	return DecodeInputV1(buf, size);
+}
+
+void EncodeInputV2(uint16_t seq, const ChiakiControllerState &s, uint8_t out[INPUT_V2_SIZE])
+{
+	std::memset(out, 0, INPUT_V2_SIZE);
+	EncodeInputV1(seq, s, out);
+	out[0] = INPUT_V2_VERSION;
+	PutF32(out + 56, s.orient_x);
+	PutF32(out + 60, s.orient_y);
+	PutF32(out + 64, s.orient_z);
+	PutF32(out + 68, s.orient_w);
+}
+
 bool InputSequencer::Accept(uint16_t seq)
 {
 	if(has_last && static_cast<int16_t>(static_cast<uint16_t>(seq - last)) <= 0)

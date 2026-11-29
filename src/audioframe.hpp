@@ -2,7 +2,7 @@
 // Audio over the `audio` DataChannel (TS-03, TS-13): one Opus packet per message, played by the
 // browser's own buffer with chiaki's rule instead of WebRTC's jitter buffer.
 //
-//   0  u8   version (1)
+//   0  u8   version: 1 audio (Opus), 2 haptics (native clients: raw PS5 haptics PCM, s16le stereo 3 kHz)
 //   1  u8   reserved (0)
 //   2  u16  sequence, little-endian, wraps
 //   4  u32  timestamp in samples per channel at 48 kHz, little-endian
@@ -20,11 +20,15 @@ constexpr uint8_t kAudioDcVersion = 1;
 constexpr size_t kAudioDcHeader = 8;
 // The browser sends this single byte on the `audio` channel to ask for audio over it.
 constexpr uint8_t kAudioDcOptIn = 1;
+// A native client (chiaki-ng's node transport, TS-18) sends this instead: audio over the channel,
+// plus the console's raw haptics (version 2 frames) and DualSense events on `control`.
+constexpr uint8_t kNativeOptIn = 2;
+constexpr uint8_t kHapticsDcVersion = 2;
 
-inline std::vector<uint8_t> EncodeAudioDcFrame(uint16_t seq, uint32_t ts, const uint8_t *opus, size_t size)
+inline std::vector<uint8_t> EncodeAudioDcFrame(uint16_t seq, uint32_t ts, const uint8_t *opus, size_t size, uint8_t version = kAudioDcVersion)
 {
 	std::vector<uint8_t> out(kAudioDcHeader + size);
-	out[0] = kAudioDcVersion;
+	out[0] = version;
 	out[1] = 0;
 	out[2] = static_cast<uint8_t>(seq);
 	out[3] = static_cast<uint8_t>(seq >> 8);

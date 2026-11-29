@@ -171,8 +171,15 @@ void WebRtcPeer::Start()
 	audio_dc = pc->createDataChannel("audio", audio_init);
 	audio_dc->onMessage(
 		[this](rtc::binary b) {
-			if(b.size() == 1 && static_cast<uint8_t>(b[0]) == kAudioDcOptIn)
+			if(b.size() != 1)
+				return;
+			if(static_cast<uint8_t>(b[0]) == kAudioDcOptIn)
 				audio_over_dc = true;
+			else if(static_cast<uint8_t>(b[0]) == kNativeOptIn)
+			{
+				native = true;
+				audio_over_dc = true;
+			}
 		},
 		[](rtc::string) {});
 
@@ -263,6 +270,21 @@ void WebRtcPeer::SendVideo(const uint8_t *data, size_t size, int32_t frames_lost
 	try
 	{
 		video->sendFrame(reinterpret_cast<const rtc::byte *>(data), size, rtc::FrameInfo(ts));
+	}
+	catch(const std::exception &)
+	{
+	}
+}
+
+void WebRtcPeer::SendHaptics(const uint8_t *data, size_t size)
+{
+	if(closed || !native || !audio_dc || !audio_dc->isOpen())
+		return;
+	std::lock_guard<std::mutex> lock(send_mutex);
+	auto frame = EncodeAudioDcFrame(haptics_seq++, 0, data, size, kHapticsDcVersion);
+	try
+	{
+		audio_dc->send(reinterpret_cast<const rtc::byte *>(frame.data()), frame.size());
 	}
 	catch(const std::exception &)
 	{

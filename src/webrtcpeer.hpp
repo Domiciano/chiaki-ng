@@ -62,6 +62,7 @@ public:
 	// Annex-B H.264 access unit. Thread-safe.
 	void SendVideo(const uint8_t *data, size_t size, int32_t frames_lost = 0);
 	// One Opus packet, `samples` per channel at 48 kHz. Thread-safe.
+	void SendHaptics(const uint8_t *data, size_t size);
 	void SendAudio(const uint8_t *data, size_t size, uint32_t samples);
 	void SendControl(const std::string &json);
 
@@ -72,6 +73,8 @@ public:
 	bool PlayoutDelayActive() const { return playout_delay_active; }
 	// True once the browser switched the audio to the `audio` DataChannel.
 	bool AudioOverDataChannel() const { return audio_over_dc.load(); }
+	// True once a native client (TS-18) opted in: raw haptics and DualSense events instead of rumble.
+	bool Native() const { return native.load(); }
 	std::optional<std::chrono::milliseconds> Rtt();
 	// Address of the remote ICE candidate in use (the client's Tailscale IP).
 	std::optional<std::string> RemoteAddress();
@@ -86,8 +89,8 @@ private:
 	std::shared_ptr<rtc::RtpPacketizationConfig> video_cfg, audio_cfg;
 	std::shared_ptr<rtc::DataChannel> input_dc, control_dc, audio_dc;
 	// The browser asked for audio over `audio_dc` (it plays it with its own buffer, TS-13).
-	std::atomic<bool> audio_over_dc{false};
-	uint16_t audio_seq = 0;
+	std::atomic<bool> audio_over_dc{false}, native{false};
+	uint16_t audio_seq = 0, haptics_seq = 0;
 	std::atomic<bool> video_open{false}, audio_open{false}, closed{false};
 	std::chrono::steady_clock::time_point t0;
 	FrameClock frame_clock{60};

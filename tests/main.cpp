@@ -3,6 +3,7 @@
 
 #include "audioframe.hpp"
 #include "frameclock.hpp"
+#include "nativeevents.hpp"
 #include "connection.hpp"
 #include "psnauth.hpp"
 #include "desktopimport.hpp"
@@ -438,6 +439,48 @@ static void TestAudioDcFrame()
 	CHECK(f[8] == 0xfc && f[10] == 0xfe);
 }
 
+static void TestInputV2()
+{
+	ChiakiControllerState s;
+	chiaki_controller_state_set_idle(&s);
+	s.buttons = CHIAKI_CONTROLLER_BUTTON_CROSS;
+	s.gyro_z = 0.5f;
+	s.orient_w = 0.25f;
+	s.orient_x = -1.0f;
+	uint8_t buf[INPUT_V2_SIZE];
+	EncodeInputV2(9, s, buf);
+	CHECK(buf[0] == 2);
+	auto m = DecodeInput(buf, sizeof(buf));
+	CHECK(m && m->seq == 9 && m->state.buttons == CHIAKI_CONTROLLER_BUTTON_CROSS);
+	CHECK(m && m->state.gyro_z == 0.5f && m->state.orient_w == 0.25f && m->state.orient_x == -1.0f && m->state.accel_y == s.accel_y);
+	uint8_t v1[INPUT_V1_SIZE];
+	EncodeInputV1(3, s, v1);
+	CHECK(DecodeInput(v1, sizeof(v1)) && DecodeInput(v1, sizeof(v1))->seq == 3);
+	CHECK(!DecodeInput(buf, 60));
+}
+
+static void TestNativeEvents()
+{
+	ChiakiEvent e = {};
+	e.type = CHIAKI_EVENT_TRIGGER_EFFECTS;
+	e.trigger_effects.type_left = 0x26;
+	e.trigger_effects.type_right = 0x21;
+	e.trigger_effects.left[0] = 7;
+	e.trigger_effects.right[9] = 200;
+	auto j = bridge::NativeEventJson(e);
+	CHECK(j && (*j)["event"] == "trigger_effects" && (*j)["typeLeft"] == 0x26 && (*j)["left"][0] == 7 && (*j)["right"][9] == 200);
+	e = {};
+	e.type = CHIAKI_EVENT_LED_COLOR;
+	e.led_state[0] = 1; e.led_state[1] = 2; e.led_state[2] = 3;
+	j = bridge::NativeEventJson(e);
+	CHECK(j && (*j)["rgb"][2] == 3);
+	e = {};
+	e.type = CHIAKI_EVENT_RUMBLE;
+	CHECK(!bridge::NativeEventJson(e));
+	auto f = bridge::EncodeAudioDcFrame(5, 0, reinterpret_cast<const uint8_t *>("ab"), 2, bridge::kHapticsDcVersion);
+	CHECK(f[0] == 2 && f[2] == 5 && f[8] == 'a');
+}
+
 static void TestFrameClock()
 {
 	auto same = [](double a, double b) { return std::fabs(a - b) < 0.001; };
@@ -484,6 +527,8 @@ int main()
 		{"latency_mode", TestLatencyMode},
 		{"audio_dc_frame", TestAudioDcFrame},
 		{"frame_clock", TestFrameClock},
+		{"native_events", TestNativeEvents},
+		{"input_v2", TestInputV2},
 		{"connection_modes", TestConnectionModes},
 		{"psn", TestPsn},
 		{"h264", TestH264},
