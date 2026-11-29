@@ -6,7 +6,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import StatsOverlay, { describeConnection } from '../components/StatsOverlay';
 import { ExitDialog, KeyboardDialog, PinDialog } from '../components/Dialogs';
 import { GamepadPoller, type PadInfo } from '../input/GamepadPoller';
-import { StreamPeer, type ClientStats } from '../rtc/StreamPeer';
+import { jitterTargetMs, StreamPeer, type ClientStats } from '../rtc/StreamPeer';
 import { unlockIceInterfaces } from '../rtc/iceUnlock';
 import { useSignal } from '../signal/context';
 import { Icon, type IconName } from '../components/Icons';
@@ -369,7 +369,7 @@ export default function StreamView() {
         <video ref={videoRef} className="stream-video" autoPlay playsInline muted />
         <audio ref={audioRef} autoPlay />
 
-        {showStats && !over && <StatsOverlay bridge={bridgeStats} client={clientStats} latency={{ mode: peerRef.current?.latencyMode ?? 'balanced', inputIntervalMs: pollerRef.current?.intervalMs ?? null }} />}
+        {showStats && !over && <StatsOverlay bridge={bridgeStats} client={clientStats} latency={{ mode: peerRef.current?.latencyMode ?? 'balanced', inputIntervalMs: pollerRef.current?.intervalMs ?? null, marginMs: peerRef.current?.jitterTargetApplied ? jitterTargetMs(peerRef.current.latencyMode) : null }} />}
 
         {phase === 'streaming' && inputMode === 'touch' && <TouchControls onState={onTouchState} />}
 

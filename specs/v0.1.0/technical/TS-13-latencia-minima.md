@@ -70,7 +70,15 @@ En el navegador, el audio de WebRTC pasa por el jitter buffer del navegador (Net
 - Diferencias con chiaki: los objetivos son menores, porque el navegador no tiene el búfer de dispositivo de SDL además de la cola. Y tras quedarse vacía espera al objetivo antes de volver a sonar, para no dar chasquidos. En el iPhone se pide `navigator.audioSession.type = "playback"` para que suene con el interruptor de silencio, y el `AudioContext` arranca con el primer toque si iOS lo deja suspendido.
 - El overlay muestra "audio como chiaki: N ms (cola T) · cortes · descartes". N es la cola más la latencia de salida del dispositivo.
 
-### 6. Recomendaciones (no son código)
+### 6. Fluidez: margen y ritmo parejo
+
+Del PS5 al PC la red es de cable (0,75 ms de ida y vuelta, sin frames perdidos). Los tirones nacen en el tramo del PC al navegador, así que se tratan ahí. Descartar no sirve: en video cada frame depende del anterior, y en audio NetEq ya acelera el sonido sin cortes cuando le sobra (la cola propia de la sección 5 se desactivó por eso).
+
+- **Margen en "Fluidez".** Con `latencyMode: "smooth"` el navegador fija `jitterBufferTarget = 60` ms (`SMOOTH_JITTER_TARGET_MS`) en el receptor de video y en el de audio, el mismo en los dos para que no se desfasen. Cabe un reenvío por NACK y la variación del Wi-Fi. "Latencia mínima" y "Equilibrado" lo dejan en 0, que es el mínimo del navegador. Antes de este cambio "Fluidez" y "Equilibrado" hacían lo mismo en el navegador. Si el navegador no tiene `jitterBufferTarget` ni `playoutDelayHint` (Safari puede no tenerlos), el overlay dice "este navegador no deja poner margen"; la alternativa sería `playout-delay` con un mínimo mayor que 0 desde el puente.
+- **Ritmo parejo** (todas las prioridades). El puente ya no marca cada frame con su hora de llegada sino con su posición: `ancla + n / fps` (`src/frameclock.hpp`). Los frames perdidos avanzan `n`. El ancla sigue a la llegada despacio (1 % por frame), para que un reloj del PS5 algo distinto de 60 no se acumule; si la diferencia pasa de 50 ms (un parón), se reancla a la llegada. Las marcas nunca retroceden. Así el navegador pinta a ritmo constante y la variación de llegada la absorbe su búfer.
+- **Pendiente, si "paquetes perdidos" sube durante los tirones:** repartir cada frame en unos milisegundos (`rtc::PacingHandler` de libdatachannel) y sumar las pérdidas del navegador al aviso de congestión de chiaki (`chiaki_packet_stats_push_generation`), para que el PS5 baje el bitrate cuando la red del navegador lo pide.
+
+### 7. Recomendaciones (no son código)
 
 Se muestran en la ayuda de la página de Ajustes:
 

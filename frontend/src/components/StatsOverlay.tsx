@@ -37,6 +37,8 @@ export function audioLagMs(c: ClientStats | null): number | null {
 export interface LatencyInfo {
   mode: LatencyMode;
   inputIntervalMs: number | null;
+  /** "Fluidez" margin, ms; null when this browser does not allow it. */
+  marginMs?: number | null;
 }
 
 export default function StatsOverlay({ bridge, client, latency }: { bridge: BridgeStats | null; client: ClientStats | null; latency?: LatencyInfo }) {
@@ -60,7 +62,8 @@ export default function StatsOverlay({ bridge, client, latency }: { bridge: Brid
       </div>
       {latency && (
         <div>
-          Prioridad: {LATENCY_MODE_LABEL[latency.mode]} ·{' '}
+          Prioridad: {LATENCY_MODE_LABEL[latency.mode]}
+          {latency.mode === 'smooth' && (latency.marginMs != null ? <> (margen {latency.marginMs} ms)</> : <> (este navegador no deja poner margen)</>)} ·{' '}
           {client?.audioPath === 'queue' ? (
             <>
               audio como chiaki: {f(client.audioJitterBufferMs, 0)} ms (cola {f(client.audioTargetMs, 0)}) · cortes {f(client.audioUnderruns)} · descartes {f(client.audioDrops)}

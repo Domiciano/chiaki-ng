@@ -54,6 +54,13 @@ export interface StreamPeerEvents {
   onAudioPlayer?: (player: DcAudioPlayer) => void;
 }
 
+/** "Fluidez" margin on top of the browser's adaptive buffer, ms (TS-13 §6). */
+export const SMOOTH_JITTER_TARGET_MS = 60;
+
+export function jitterTargetMs(mode: LatencyMode): number {
+  return mode === 'smooth' ? SMOOTH_JITTER_TARGET_MS : 0;
+}
+
 type ReceiverWithHints = RTCRtpReceiver & { jitterBufferTarget?: number | null; playoutDelayHint?: number };
 
 export class StreamPeer {
@@ -65,6 +72,8 @@ export class StreamPeer {
   private prevAt = 0;
   /** The session's priority (TS-13), known from the offer. */
   latencyMode: LatencyMode = 'balanced';
+  /** Whether this browser let us set the margin (Safari may not). */
+  jitterTargetApplied = false;
   /** Own audio queue; unused while the audio stays on the WebRTC track (see ondatachannel). */
   audioPlayer: DcAudioPlayer | null = null;
 
@@ -90,11 +99,12 @@ export class StreamPeer {
     pc.onconnectionstatechange = () => this.ev.onConnectionState(pc.connectionState);
     pc.ontrack = (e) => {
       const r = e.receiver as ReceiverWithHints;
-      // "Latencia mínima" and "Equilibrado": no extra jitter buffer target (TS-03, TS-13). "Fluidez": the browser's.
-      if (this.latencyMode !== 'smooth') {
-        if ('jitterBufferTarget' in r) r.jitterBufferTarget = 0;
-        if ('playoutDelayHint' in r) r.playoutDelayHint = 0;
-      }
+      // "Latencia mínima" and "Equilibrado": no extra margin (TS-03, TS-13). "Fluidez": the same margin on
+      // video and audio, so a retransmission and Wi-Fi jitter fit in it and both stay in step (TS-13 §6).
+      const ms = jitterTargetMs(this.latencyMode);
+      if ('jitterBufferTarget' in r) r.jitterBufferTarget = ms;
+      if ('playoutDelayHint' in r) r.playoutDelayHint = ms / 1000;
+      this.jitterTargetApplied = 'jitterBufferTarget' in r || 'playoutDelayHint' in r;
       const stream = new MediaStream([e.track]);
       if (e.track.kind === 'video') this.ev.onVideo(stream);
       else this.ev.onAudio(stream); // own element: audio is outside the video's sync group

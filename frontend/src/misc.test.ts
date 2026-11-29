@@ -7,7 +7,7 @@ import { DEFAULT_PREFS, loadPrefs, savePrefs } from './prefs';
 import { describeConnection, describePath } from './components/StatsOverlay';
 import { AUTO_BITRATE, bitrateWarning, describeQuality, draftFrom } from './components/StreamSettingsFields';
 import { scaleRumble } from './input/GamepadPoller';
-import { latencyModeFromOffer, offersZeroPlayoutDelay } from './rtc/StreamPeer';
+import { jitterTargetMs, latencyModeFromOffer, offersZeroPlayoutDelay, SMOOTH_JITTER_TARGET_MS } from './rtc/StreamPeer';
 import { audioLagMs } from './components/StatsOverlay';
 import type { ClientStats } from './rtc/StreamPeer';
 
@@ -115,6 +115,11 @@ describe('latency mode (TS-13)', () => {
     expect(latencyModeFromOffer(v + 'a=x-chiaki-latency-mode:smooth\r\n')).toBe('smooth');
     expect(latencyModeFromOffer(v + pd)).toBe('low'); // older bridge
     expect(latencyModeFromOffer(v)).toBe('balanced');
+  });
+  it('only "Fluidez" adds a margin to the browser buffer', () => {
+    expect(jitterTargetMs('low')).toBe(0);
+    expect(jitterTargetMs('balanced')).toBe(0);
+    expect(jitterTargetMs('smooth')).toBe(SMOOTH_JITTER_TARGET_MS);
   });
   it('flags sound running behind the image', () => {
     const c = { jitterBufferMs: 2, audioJitterBufferMs: 150 } as ClientStats;

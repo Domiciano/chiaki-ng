@@ -87,7 +87,7 @@ export default function StreamSettingsFields({ draft, onChange, disabled }: { dr
         <select disabled={disabled} value={settings.latencyMode} onChange={(e) => onChange({ ...draft, settings: { ...settings, latencyMode: e.target.value as LatencyMode } })}>
           <option value="low">Latencia mínima (red estable; con pérdidas el sonido se puede atrasar)</option>
           <option value="balanced">Equilibrado (recomendado)</option>
-          <option value="smooth">Fluidez (datos móviles, relé: más colchón, menos tirones)</option>
+          <option value="smooth">Fluidez (+60 ms de margen: menos tirones con Wi-Fi o datos móviles)</option>
         </select>
       </label>
       <label>
