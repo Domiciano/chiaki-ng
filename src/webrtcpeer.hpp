@@ -3,6 +3,8 @@
 
 #include <rtc/rtc.hpp>
 
+#include "audioframe.hpp"
+
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -64,6 +66,8 @@ public:
 	const std::string &NegotiatedProfile() const { return negotiated_profile; }
 	// True if the browser accepted the playout-delay extension and it is being written.
 	bool PlayoutDelayActive() const { return playout_delay_active; }
+	// True once the browser switched the audio to the `audio` DataChannel.
+	bool AudioOverDataChannel() const { return audio_over_dc.load(); }
 	std::optional<std::chrono::milliseconds> Rtt();
 	// Address of the remote ICE candidate in use (the client's Tailscale IP).
 	std::optional<std::string> RemoteAddress();
@@ -74,7 +78,10 @@ private:
 	std::shared_ptr<rtc::PeerConnection> pc;
 	std::shared_ptr<rtc::Track> video, audio, mic;
 	std::shared_ptr<rtc::RtpPacketizationConfig> video_cfg, audio_cfg;
-	std::shared_ptr<rtc::DataChannel> input_dc, control_dc;
+	std::shared_ptr<rtc::DataChannel> input_dc, control_dc, audio_dc;
+	// The browser asked for audio over `audio_dc` (it plays it with its own buffer, TS-13).
+	std::atomic<bool> audio_over_dc{false};
+	uint16_t audio_seq = 0;
 	std::atomic<bool> video_open{false}, audio_open{false}, closed{false};
 	std::chrono::steady_clock::time_point t0;
 	uint32_t audio_ts = 0;

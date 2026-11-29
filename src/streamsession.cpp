@@ -368,7 +368,7 @@ void StreamSession::AudioFrameCb(uint8_t *buf, size_t size, void *user)
 	{
 		p->SendAudio(buf, size, self->audio_frame_size);
 		if(p->MediaOpen()) // SendAudio drops frames until the peer is up
-			self->wire_down += size + kMediaPacketOverhead;
+			self->wire_down += size + kMediaPacketOverhead + (p->AudioOverDataChannel() ? kAudioDcHeader : 0);
 	}
 }
 

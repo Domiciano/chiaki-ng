@@ -157,6 +157,20 @@ void WebRtcPeer::Start()
 		},
 		[](rtc::string) {});
 
+	// Audio as chiaki plays it (TS-13): Opus packets the browser decodes and queues itself, with
+	// no jitter buffer of its own. Lost packets are not resent. Used only after the browser opts in
+	// with one byte (kAudioDcOptIn); until then (and in browsers without WebCodecs) the audio track.
+	rtc::DataChannelInit audio_init;
+	audio_init.reliability.unordered = true;
+	audio_init.reliability.maxRetransmits = 0u;
+	audio_dc = pc->createDataChannel("audio", audio_init);
+	audio_dc->onMessage(
+		[this](rtc::binary b) {
+			if(b.size() == 1 && static_cast<uint8_t>(b[0]) == kAudioDcOptIn)
+				audio_over_dc = true;
+		},
+		[](rtc::string) {});
+
 	control_dc = pc->createDataChannel("control");
 	control_dc->onMessage([](rtc::binary) {}, [this](rtc::string s) {
 		if(callbacks.on_control)
@@ -222,7 +236,7 @@ void WebRtcPeer::Close()
 	video_open = false;
 	audio_open = false;
 	// Callbacks capture `this`: detach them before closing so none fires after we are gone.
-	for(auto ch : std::initializer_list<std::shared_ptr<rtc::Channel>>{video, audio, mic, input_dc, control_dc})
+	for(auto ch : std::initializer_list<std::shared_ptr<rtc::Channel>>{video, audio, mic, input_dc, control_dc, audio_dc})
 		if(ch)
 			ch->resetCallbacks();
 	if(pc)
@@ -250,7 +264,23 @@ void WebRtcPeer::SendVideo(const uint8_t *data, size_t size)
 
 void WebRtcPeer::SendAudio(const uint8_t *data, size_t size, uint32_t samples)
 {
-	if(!audio_open || closed)
+	if(closed)
+		return;
+	if(audio_over_dc && audio_dc && audio_dc->isOpen())
+	{
+		std::lock_guard<std::mutex> lock(send_mutex);
+		auto frame = EncodeAudioDcFrame(audio_seq++, audio_ts, data, size);
+		try
+		{
+			audio_dc->send(reinterpret_cast<const rtc::byte *>(frame.data()), frame.size());
+		}
+		catch(const std::exception &)
+		{
+		}
+		audio_ts += samples;
+		return;
+	}
+	if(!audio_open)
 		return;
 	std::lock_guard<std::mutex> lock(send_mutex);
 	try

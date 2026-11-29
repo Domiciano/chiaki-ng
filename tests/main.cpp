@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 // Bridge unit tests (TS-07): input codec against shared vectors, stores, signaling helpers.
 
+#include "audioframe.hpp"
 #include "desktopimport.hpp"
 #include "h264.hpp"
 #include "hapticsrumble.hpp"
@@ -369,6 +370,17 @@ static void TestLatencyMode()
 	CHECK(s.latency_mode == "balanced");
 }
 
+static void TestAudioDcFrame()
+{
+	const uint8_t opus[] = {0xfc, 0xff, 0xfe};
+	auto f = EncodeAudioDcFrame(0x1234, 0x0a0b0c0d, opus, sizeof(opus));
+	CHECK(f.size() == kAudioDcHeader + 3);
+	CHECK(f[0] == 1 && f[1] == 0);
+	CHECK(f[2] == 0x34 && f[3] == 0x12);
+	CHECK(f[4] == 0x0d && f[5] == 0x0c && f[6] == 0x0b && f[7] == 0x0a);
+	CHECK(f[8] == 0xfc && f[10] == 0xfe);
+}
+
 int main()
 {
 	struct { const char *name; void (*fn)(); } tests[] = {
@@ -381,6 +393,7 @@ int main()
 		{"usage", TestUsage},
 		{"haptics", TestHaptics},
 		{"latency_mode", TestLatencyMode},
+		{"audio_dc_frame", TestAudioDcFrame},
 		{"h264", TestH264},
 		{"tailscale_path", TestTailscalePath},
 		{"qt_bytearray", TestQtByteArray},
