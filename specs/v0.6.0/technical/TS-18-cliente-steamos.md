@@ -2,7 +2,7 @@
 
 | ID | Versión | Estado | FS que cubre |
 |---|---|---|---|
-| TS-18 | v0.6.0 | Borrador | [FS-16](../functional/FS-16-app-steamos.md), [FS-17](../../v0.2.0/functional/FS-17-modos-de-conexion.md) |
+| TS-18 | v0.6.0 | En implementación | [FS-16](../functional/FS-16-app-steamos.md), [FS-17](../../v0.2.0/functional/FS-17-modos-de-conexion.md) |
 
 ## Contexto
 
@@ -79,6 +79,18 @@ chiaki-ng ya funciona en SteamOS: se distribuye como Flatpak (`scripts/flatpak/`
   - `scripts/flatpak/*.yaml` (módulo de libdatachannel);
   - `.github/workflows/` (Linux, Flatpak).
 - **Flatpak:** con un id propio, para no pisar el de chiaki-ng de Flathub si están los dos instalados. Se instala en modo Escritorio y se añade a Steam.
+
+## Como se implementó (2026-11-29)
+
+Cambios frente al diseño de arriba, en la rama `steamos-node` de `chiaki-ng`:
+
+- **Sin `StreamTransport`** (§1). `StreamSession` sigue armando su `ChiakiSession` con los setters de siempre, pero en modo nodo no la arranca (dirección `127.0.0.1`, sin clave de registro). `NodeTransport` copia sus sinks (`video_sample_cb`, `audio_sink`, `haptics_sink`, `event_cb`) y los llama como lo haría `chiaki-lib`. Así el decodificador, la cola de audio, los hápticos del Steam Deck y del DualSense y `StreamSession::Event` no cambian. Las acciones (`Start`, `Stop`, `GoToBed`, `SetLoginPIN`, `GoHome`, `RequestIDR`, mando) van al nodo si existe. El micrófono no está en modo nodo.
+- **Sin QtWebSockets.** La señalización usa el `rtc::WebSocket` de libdatachannel y json-c (ya es dependencia de `chiaki-lib`). El transporte es C++ sin Qt y se prueba aparte.
+- **Video:** `H264Assembler` (`gui/src/nodeprotocol.cpp`) reordena por secuencia, pide lo que falta con NACK (el `RtcpNackResponder` del puente lo reenvía), espera 5 ms antes de pedir por si solo llegó desordenado, y a los 90 ms da el frame por perdido, pide keyframe (PLI y `control: idr`) y retiene frames hasta que llega.
+- **Clientes nativos en el puente** (TS-03): byte `2` en el canal `audio` en vez de `1`. Desde ahí el canal lleva también los hápticos crudos del PS5 (versión `2` de la cabecera de TS-13 §5), el puente deja de convertirlos en `rumble`, y `control` lleva `{"type":"event","event":"trigger_effects" | "led" | "player_index" | "haptic_intensity" | "trigger_intensity" | "motion_reset", ...}` (`src/nativeevents.hpp`).
+- **Entrada v2:** 72 bytes, la v1 más la orientación (`orient_x/y/z/w`, f32 en 56..71). El puente acepta v1 y v2.
+- **Interfaz:** las consolas se unen por nombre (PSN no da la MAC). El modo por consola se guarda en `QSettings` (`node/connection/<nombre>`) y se cambia con la cruceta izquierda / derecha en la lista. Automático: LAN si está descubierta, si no el nodo si responde, si no PSN. Si el modo elegido no está disponible, la consola sale marcada como no disponible para poder cambiarlo. El nodo se configura en Ajustes → Remote → Home Node, con Probar.
+- **Empaquetado:** `CHIAKI_ENABLE_NODE` (tri-estado `AUTO`) en el `CMakeLists.txt` raíz, Flatpak `io.github.domiciano.ChiakiNode` (`scripts/flatpak/io.github.domiciano.ChiakiNode.yaml`) que compila la carpeta clonada. Guía: `STEAMOS_NODE_INSTALL.md`. Los otros manifiestos y CI no cambian: sin libdatachannel, `AUTO` lo apaga.
 
 ## Contratos
 
