@@ -21,6 +21,14 @@ export interface QualityDraft {
   bitrate: number; // kbps, used when manual
 }
 
+/** One line under the "Conexión" selector (FS-17). */
+export const CONNECTION_HELP: Readonly<Record<ConnectionMode, string>> = {
+  auto: 'LAN si estás en la red de casa; si no, Tailscale.',
+  lan: 'En la red de casa, sin pasar por Tailscale: el camino más corto.',
+  tailscale: 'Fuera de casa: por el túnel de Tailscale hasta el PC, y del PC al PS5.',
+  internet: 'Como PS Remote Play: este PC llega al PS5 por PlayStation Network. Para un PC fuera de la red del PS5 (un portátil de viaje). Inicia sesión en PlayStation en Ajustes.',
+};
+
 export function draftFrom(s: StreamSettings): QualityDraft {
   const settings = { ...s, latencyMode: s.latencyMode ?? 'balanced', connectionMode: s.connectionMode ?? 'auto' };
   return { settings, manual: s.bitrateKbps > 0, bitrate: s.bitrateKbps > 0 ? s.bitrateKbps : AUTO_BITRATE[s.resolution] };
@@ -85,14 +93,21 @@ export default function StreamSettingsFields({ draft, onChange, disabled }: { dr
       <label>
         Conexión
         <select disabled={disabled} value={settings.connectionMode} onChange={(e) => onChange({ ...draft, settings: { ...settings, connectionMode: e.target.value as ConnectionMode } })}>
-          <option value="auto">Automático (LAN si estás en casa; si no, Tailscale)</option>
-          <option value="lan">LAN (red de casa, sin pasar por Tailscale)</option>
-          <option value="tailscale">Tailscale (fuera de casa, por el PC)</option>
-          <option value="internet" disabled>
-            Internet (PlayStation Network) — próximamente
-          </option>
+          <option value="auto">Automático</option>
+          <option value="lan">LAN (red de casa)</option>
+          <option value="tailscale">Tailscale (por el PC de casa)</option>
+          <option value="internet">Internet (PlayStation Network)</option>
         </select>
       </label>
+      <p className="muted">{CONNECTION_HELP[settings.connectionMode ?? 'auto']}</p>
+      {settings.connectionMode === 'internet' && (
+        <>
+          <label className="row">
+            <input type="checkbox" disabled={disabled} checked={!!settings.portGuessing} onChange={(e) => onChange({ ...draft, settings: { ...settings, portGuessing: e.target.checked } })} />{' '}
+            Adivinar puertos (si no conecta con datos móviles o redes estrictas)
+          </label>
+        </>
+      )}
     </>
   );
 }

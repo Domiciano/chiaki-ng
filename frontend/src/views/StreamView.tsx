@@ -18,6 +18,8 @@ import type { BridgeStats, ControlIn, EndedUsage, Network, SessionState } from '
 import { formatBytes, formatDuration } from '../format';
 
 export const WEBRTC_TIMEOUT_MS = 15000; // FS-04 A4
+/** Internet mode (FS-17): PSN hole punching before the video. */
+export const INTERNET_TIMEOUT_MS = 60000;
 /** FS-04 R6: the toolbar folds into the gear after this long without touching the screen. */
 export const TOOLBAR_IDLE_MS = 10000;
 
@@ -254,23 +256,30 @@ export default function StreamView() {
     // Ask for the WebKit ICE unlock now, in parallel with the console handshake, so the
     // permission prompt does not eat into the WebRTC timeout once the offer arrives.
     void unlockIceInterfaces();
-    signal.request({ type: 'session.start', hostId }).then(() => {
+    // Internet mode: the bridge first asks PSN for the console (a few seconds) before replying.
+    signal.request<'session.started'>({ type: 'session.start', hostId }, 40000).then((r) => {
       started = true;
+      if (r.connection === 'internet') {
+        // Hole punching through PSN takes longer than a LAN or Tailscale start.
+        clearTimeout(timeout);
+        timeout = setTimeout(onTimeout, INTERNET_TIMEOUT_MS);
+      }
     }).catch((e) => {
       endedRef.current = true;
       setPhase('failed');
       setEndText(e instanceof SignalError ? e.message : String(e));
     });
 
-    const timeout = setTimeout(() => {
+    const onTimeout = () => {
       setPhase((p) => {
         if (p === 'starting' || p === 'connecting') {
-          setEndText('No se pudo establecer el video en 15 s. Revisa BRIDGE_ANNOUNCE_IP y el rango UDP del firewall.');
+          setEndText('No se pudo establecer el video a tiempo. Revisa el modo de conexión de la consola y el firewall del PC.');
           return 'failed';
         }
         return p;
       });
-    }, WEBRTC_TIMEOUT_MS);
+    };
+    let timeout = setTimeout(onTimeout, WEBRTC_TIMEOUT_MS);
 
     const statsTimer = setInterval(() => {
       void peer.stats().then((s) => s && setClientStats(s));

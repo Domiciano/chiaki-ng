@@ -179,3 +179,6 @@ html:has(.app-stream), html:has(.app-stream) body { background: #000; }
 .net-ask { display: flex; gap: 6px; }
 .net-ask button { min-height: 32px; padding: 4px 10px; font-size: 13px; }
 .network-choice button { flex: 1; min-height: 48px; font-size: 16px; }
+
+/* long addresses in messages (PSN redirect, URLs) wrap instead of overflowing the card */
+.ok, .error, .warn-text { overflow-wrap: anywhere; }

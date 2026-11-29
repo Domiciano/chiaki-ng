@@ -84,7 +84,7 @@ El navegador no tiene sockets UDP, así que no puede hablar Remote Play. Cada mo
 - **Automático en la web:** el puente ofrece los dos candidatos (LAN y Tailscale), escuchando en todas las interfaces pero anunciando solo esos dos. El ICE del navegador usa el que responda. Si los dos responden, el overlay dice cuál quedó (`connection` en `stats`, según la dirección local del par elegido).
 - **Internet:**
   - El puente gana el modo PSN de TS-08 y TS-09: `session.start {hostId, connection: "internet"}` sigue el orden de §2 con el token del nodo.
-  - **Nodo portátil:** el mismo paquete de Windows, con un ajuste `BRIDGE_ROLE=portable`. Ese nodo no busca consolas en su LAN y solo ofrece las de la cuenta de PSN.
+  - **Qué nodo:** cualquiera. El modo Internet solo tiene sentido en un nodo que no esté en la red del PS5, por ejemplo el portátil con el que se juega fuera de casa, con el mismo `start-windows.ps1`. No hace falta un ajuste aparte: el nodo usa la sesión de PlayStation y la consola registrada. El candidato ICE hacia el navegador no se filtra en este modo.
   - Las credenciales de registro se pueden copiar desde el nodo de casa (`hosts.export`, TS-17 §4), o se registra por internet.
 
 ### 3. iOS ([TS-17](../../v0.5.0/technical/TS-17-cliente-ios-directo.md))
@@ -114,10 +114,10 @@ El navegador no tiene sockets UDP, así que no puede hablar Remote Play. Cada mo
 - **`settings` por consola:** `connectionMode`.
 - **`session.start`:** `connection` opcional. Si no viene, se usa el ajuste.
 - **`stats`:** `connection`.
-- **Señalización PSN** del nodo: los mensajes `psn.*` de TS-08, sin cambios.
+- **Señalización PSN** del nodo: `psn.status`, `psn.login_url`, `psn.link {redirectUrl}` → `psn.linked`, `psn.unlink` y `psn.devices` → `{devices: [{duid, name, remotePlay, hostId?}]}`. `session.started` lleva `connection: "internet"` y el navegador espera hasta 60 s el video.
+- **`settings` por consola:** `portGuessing` (adivinación de puertos de chiaki-ng, apagada por defecto, como en chiaki-ng).
 - **Variables del puente:**
   - `BRIDGE_LAN_IP`: candidato ICE de la red local.
-  - `BRIDGE_ROLE`: `home` (por defecto) o `portable`.
   - `BRIDGE_TLS_LAN`: certificado de la CA local para `https://<ip-lan>:8443`.
 
 ## Código de chiaki-ng que se reutiliza
@@ -141,7 +141,7 @@ El navegador no tiene sockets UDP, así que no puede hablar Remote Play. Cada mo
 - Puente:
   - `connectionMode` en los ajustes;
   - el candidato ICE correcto para cada modo (solo LAN o solo Tailscale);
-  - `BRIDGE_ROLE=portable` no ofrece consolas de la LAN.
+  - `psn`: la consola se elige en `list_devices` por el nombre con que se registró (como chiaki-ng) y, si la cuenta tiene un solo PS5 con Uso a distancia, ese.
 - `vitest`: el selector y el texto de la tarjeta para cada resultado de Automático.
 - Manual, por app:
   - LAN con Tailscale apagado;

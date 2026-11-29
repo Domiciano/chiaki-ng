@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
+import { looksLikePsnRedirect } from './components/PsnAccount';
 import { parseAudioDcFrame, seqNewer } from './rtc/DcAudioPlayer';
 import { describe, expect, it } from 'vitest';
 import { isIPv4, isValidPin, isValidPsnAccountId, validateBitrate } from './validation';
@@ -153,5 +154,14 @@ describe('connection modes (FS-17, TS-19)', () => {
   });
   it('defaults to automatic for older settings', () => {
     expect(draftFrom({ resolution: '720p', fps: 60, bitrateKbps: 0, latencyMode: 'balanced' }).settings.connectionMode).toBe('auto');
+  });
+});
+
+describe('PlayStation sign-in (FS-07)', () => {
+  it('accepts only Sony redirect addresses with a code', () => {
+    expect(looksLikePsnRedirect('https://remoteplay.dl.playstation.net/remoteplay/redirect?code=v3.abc&cid=1')).toBe(true);
+    expect(looksLikePsnRedirect('  https://remoteplay.dl.playstation.net/remoteplay/redirect?cid=1&code=x ')).toBe(true);
+    expect(looksLikePsnRedirect('https://remoteplay.dl.playstation.net/remoteplay/redirect?cid=1')).toBe(false);
+    expect(looksLikePsnRedirect('https://evil.example/remoteplay/redirect?code=x')).toBe(false);
   });
 });

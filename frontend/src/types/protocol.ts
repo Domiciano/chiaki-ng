@@ -27,6 +27,17 @@ export interface StreamSettings {
   latencyMode: LatencyMode;
   /** FS-17: how this console is reached. Absent from bridges older than TS-19. */
   connectionMode?: ConnectionMode;
+  /** Internet mode: chiaki-ng's port guessing, for strict NATs (mobile data). */
+  portGuessing?: boolean;
+}
+
+/** A PS5 of the PlayStation account (`psn.devices`). */
+export interface PsnDevice {
+  duid: string;
+  name: string;
+  remotePlay: boolean;
+  /** The registered console with the same name, if any. */
+  hostId?: string;
 }
 
 export type LatencyMode = 'low' | 'balanced' | 'smooth';
@@ -96,6 +107,11 @@ export type ClientMessage =
   | { type: 'usage.reset'; hostId: string }
   | { type: 'usage.tag'; hostId: string; sessionId: number; network: Network }
   | { type: 'session.start'; hostId: string; connection?: ConnectionMode }
+  | { type: 'psn.status' }
+  | { type: 'psn.login_url' }
+  | { type: 'psn.link'; redirectUrl: string }
+  | { type: 'psn.unlink' }
+  | { type: 'psn.devices' }
   | { type: 'sdp.answer'; sdp: string }
   | { type: 'ice.candidate'; candidate: string; mid: string }
   | { type: 'session.pin'; pin: string }
@@ -113,7 +129,11 @@ export type ServerMessage =
   /** `custom` (only with hostId): the console has its own settings instead of the defaults. */
   | { type: 'settings'; settings: StreamSettings; hostId?: string; custom?: boolean }
   | ({ type: 'usage' } & HostUsage)
-  | { type: 'session.started'; hostId: string }
+  | { type: 'session.started'; hostId: string; connection?: 'internet' }
+  | { type: 'psn.status'; linked: boolean; accountId?: string }
+  | { type: 'psn.linked'; linked: boolean; accountId?: string }
+  | { type: 'psn.login_url'; url: string }
+  | { type: 'psn.devices'; devices: PsnDevice[] }
   | { type: 'sdp.offer'; sdp: string }
   | { type: 'ice.candidate'; candidate: string; mid: string }
   | { type: 'session.state'; state: SessionState }

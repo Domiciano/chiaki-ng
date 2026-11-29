@@ -9,6 +9,7 @@ import { clampDeadzone, loadPrefs, savePrefs, type LocalPrefs, type Vibration } 
 import { validateBitrate } from '../validation';
 import { canVibrate, firstPad, testVibration } from '../input/GamepadPoller';
 import StreamSettingsFields, { draftFrom, settingsFrom, type QualityDraft } from '../components/StreamSettingsFields';
+import PsnAccount from '../components/PsnAccount';
 
 export const NO_VIBRATION =
   'Este navegador no puede hacer vibrar el mando. Safari y los demás navegadores de iPhone y iPad no lo permiten; funciona en Chrome o Edge (Android, Windows, Mac) y en Safari de Mac.';
@@ -103,6 +104,7 @@ export default function SettingsView() {
           </button>
         </div>
       </form>
+      <PsnAccount />
     </section>
   );
 }
