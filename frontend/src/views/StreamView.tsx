@@ -220,6 +220,9 @@ export default function StreamView() {
         pollerRef.current = poller;
         poller.start();
       },
+      onAudioPlayer: (player) => {
+        if (!player.running) void player.resume().then((ok) => !ok && setNeedsTap(true));
+      },
       onConnectionState: (s) => {
         if (s === 'failed') {
           setPhase('failed');
@@ -303,7 +306,9 @@ export default function StreamView() {
   useEffect(() => {
     if (!needsTap) return;
     const resume = () => {
-      audioRef.current?.play().then(() => setNeedsTap(false), () => {});
+      const player = peerRef.current?.audioPlayer;
+      if (player) void player.resume().then((ok) => ok && setNeedsTap(false));
+      else audioRef.current?.play().then(() => setNeedsTap(false), () => {});
     };
     const evs = ['pointerup', 'touchend', 'keydown'] as const;
     evs.forEach((t) => window.addEventListener(t, resume, true));

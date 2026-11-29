@@ -4,14 +4,21 @@
 import type { SignalClient } from '../signal/SignalClient';
 import type { ControlIn, ControlOut, LatencyMode } from '../types/protocol';
 import { unlockIceInterfaces } from './iceUnlock';
+import { AUDIO_DC_OPT_IN, DcAudioPlayer } from './DcAudioPlayer';
 
 export interface ClientStats {
   fps: number | null;
   framesDropped: number | null;
   packetsLost: number | null;
   jitterBufferMs: number | null;
-  /** Audio jitter buffer: when it grows well past the video's, sound lags the image. */
+  /** Audio jitter buffer (or our own queue): when it grows well past the video's, sound lags the image. */
   audioJitterBufferMs: number | null;
+  /** How the audio is played: our own queue like chiaki (`queue`) or the browser's WebRTC track. */
+  audioPath: 'queue' | 'webrtc';
+  /** Own queue only: target, silences and dropped backlogs since the start (TS-13). */
+  audioTargetMs: number | null;
+  audioUnderruns: number | null;
+  audioDrops: number | null;
   processingMs: number | null;
   decodeMs: number | null;
   rttMs: number | null;
@@ -43,6 +50,8 @@ export interface StreamPeerEvents {
   onControl: (msg: ControlIn) => void;
   onInputOpen: () => void;
   onConnectionState: (s: RTCPeerConnectionState) => void;
+  /** The audio switched to our own queue; it may need a user gesture to start (iOS). */
+  onAudioPlayer?: (player: DcAudioPlayer) => void;
 }
 
 type ReceiverWithHints = RTCRtpReceiver & { jitterBufferTarget?: number | null; playoutDelayHint?: number };
@@ -56,6 +65,8 @@ export class StreamPeer {
   private prevAt = 0;
   /** The session's priority (TS-13), known from the offer. */
   latencyMode: LatencyMode = 'balanced';
+  /** Audio played like chiaki, when the browser can (WebCodecs Opus + AudioWorklet). */
+  audioPlayer: DcAudioPlayer | null = null;
 
   constructor(private signal: SignalClient, private ev: StreamPeerEvents) {
     this.offs.push(signal.on('sdp.offer', (m) => void this.onOffer(m.sdp)));
@@ -95,6 +106,23 @@ export class StreamPeer {
         this.input = ch;
         ch.onopen = () => this.ev.onInputOpen();
         if (ch.readyState === 'open') this.ev.onInputOpen();
+      } else if (ch.label === 'audio') {
+        // Ask the bridge for audio over this channel once our player is ready; until then (and
+        // in browsers without WebCodecs) the audio keeps coming on the WebRTC track.
+        ch.binaryType = 'arraybuffer';
+        void DcAudioPlayer.create(this.latencyMode).then((player) => {
+          if (!player) return;
+          if (this.pc !== pc) {
+            player.close();
+            return;
+          }
+          this.audioPlayer = player;
+          ch.onmessage = (m) => player.push(m.data as ArrayBuffer);
+          const optIn = () => ch.send(new Uint8Array([AUDIO_DC_OPT_IN]));
+          if (ch.readyState === 'open') optIn();
+          else ch.onopen = optIn;
+          this.ev.onAudioPlayer?.(player);
+        });
       } else if (ch.label === 'control') {
         this.control = ch;
         ch.onmessage = (m) => {
@@ -150,12 +178,17 @@ export class StreamPeer {
     const rtt = typeof pair.currentRoundTripTime === 'number' ? pair.currentRoundTripTime * 1000 : null;
     this.prev = cur;
     this.prevAt = now;
+    const q = this.audioPlayer?.stats() ?? null;
     return {
+      audioPath: q ? 'queue' : 'webrtc',
+      audioTargetMs: q?.targetMs ?? null,
+      audioUnderruns: q?.underruns ?? null,
+      audioDrops: q?.drops ?? null,
       fps: typeof v.framesPerSecond === 'number' ? v.framesPerSecond : null,
       framesDropped: typeof v.framesDropped === 'number' ? v.framesDropped : null,
       packetsLost: typeof v.packetsLost === 'number' ? v.packetsLost : null,
       jitterBufferMs: jb,
-      audioJitterBufferMs: ajb,
+      audioJitterBufferMs: q ? q.queuedMs + (q.outputLatencyMs ?? 0) : ajb,
       processingMs: proc,
       decodeMs: dec,
       rttMs: rtt,
@@ -172,6 +205,8 @@ export class StreamPeer {
     this.offs.forEach((o) => o());
     this.offs = [];
     this.input = this.control = null;
+    this.audioPlayer?.close();
+    this.audioPlayer = null;
     this.pc?.close();
     this.pc = null;
   }

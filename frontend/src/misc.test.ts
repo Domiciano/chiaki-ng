@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
+import { parseAudioDcFrame, seqNewer } from './rtc/DcAudioPlayer';
 import { describe, expect, it } from 'vitest';
 import { isIPv4, isValidPin, isValidPsnAccountId, validateBitrate } from './validation';
 import { DEFAULT_PREFS, loadPrefs, savePrefs } from './prefs';
@@ -119,5 +120,25 @@ describe('latency mode (TS-13)', () => {
     expect(audioLagMs(c)).toBe(148);
     expect(audioLagMs({ ...c, audioJitterBufferMs: 40 })).toBeNull();
     expect(audioLagMs(null)).toBeNull();
+  });
+});
+
+describe('audio over the DataChannel (TS-13)', () => {
+  it('parses the 8-byte header and the Opus payload', () => {
+    const b = new Uint8Array([1, 0, 0x34, 0x12, 0x0d, 0x0c, 0x0b, 0x0a, 0xfc, 0xff]).buffer;
+    const f = parseAudioDcFrame(b)!;
+    expect(f.seq).toBe(0x1234);
+    expect(f.ts).toBe(0x0a0b0c0d);
+    expect([...f.opus]).toEqual([0xfc, 0xff]);
+    expect(parseAudioDcFrame(new Uint8Array([2, 0, 0, 0, 0, 0, 0, 0, 1]).buffer)).toBeNull();
+    expect(parseAudioDcFrame(new Uint8Array(8).buffer)).toBeNull();
+  });
+
+  it('orders sequence numbers across the 16-bit wrap', () => {
+    expect(seqNewer(5, 4)).toBe(true);
+    expect(seqNewer(4, 5)).toBe(false);
+    expect(seqNewer(4, 4)).toBe(false);
+    expect(seqNewer(0, 0xffff)).toBe(true);
+    expect(seqNewer(0xffff, 0)).toBe(false);
   });
 });

@@ -48,8 +48,24 @@ export default function StatsOverlay({ bridge, client, latency }: { bridge: Brid
         Latencia estimada {f(client?.latencyMs, 0)} ms = red {f(net, 1)} · jitter buffer {f(client?.jitterBufferMs, 1)} · decodif. {f(client?.decodeMs, 1)}
         {latency?.inputIntervalMs != null && <> · mando ≤{f(latency.inputIntervalMs, 0)}</>}
       </div>
-      {latency && <div>Prioridad: {LATENCY_MODE_LABEL[latency.mode]} · audio {f(client?.audioJitterBufferMs, 0)} ms de buffer</div>}
-      {lag !== null && <div className="warn">El sonido va ~{f(lag, 0)} ms detrás de la imagen por la red{latency?.mode === 'low' ? '. Con "Equilibrado" van más parejos' : ''}.</div>}
+      {latency && (
+        <div>
+          Prioridad: {LATENCY_MODE_LABEL[latency.mode]} ·{' '}
+          {client?.audioPath === 'queue' ? (
+            <>
+              audio como chiaki: {f(client.audioJitterBufferMs, 0)} ms (cola {f(client.audioTargetMs, 0)}) · cortes {f(client.audioUnderruns)} · descartes {f(client.audioDrops)}
+            </>
+          ) : (
+            <>audio {f(client?.audioJitterBufferMs, 0)} ms de buffer</>
+          )}
+        </div>
+      )}
+      {lag !== null && (
+        <div className="warn">
+          El sonido va ~{f(lag, 0)} ms detrás de la imagen por la red
+          {client?.audioPath === 'queue' ? '; se pone al día solo' : latency?.mode === 'low' ? '. Con "Equilibrado" van más parejos' : ''}.
+        </div>
+      )}
       {bridge?.sessionBytes !== undefined && <div>Datos de esta sesión: {formatBytes(bridge.sessionBytes)}</div>}
       <div className={path.relay ? 'warn' : ''}>Ruta: {path.label}</div>
       {path.relay && <div className="warn">Conexión por relé: más latencia. Revisa la ruta directa de Tailscale.</div>}

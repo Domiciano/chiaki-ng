@@ -57,7 +57,19 @@ Procedimiento manual, en [TS-07](TS-07-pruebas.md):
 3. Contar los frames entre que baja el botón y se mueve la selección en pantalla (1 frame = 4,17 ms).
 4. Repetir con el cliente de escritorio de chiaki-ng en la misma red. Es la referencia del ROADMAP (±15 ms).
 
-### 5. Recomendaciones (no son código)
+### 5. Audio como en chiaki
+
+Ni chiaki ni la app web sincronizan audio y video: cada uno se reproduce en cuanto llega. En chiaki (`gui/src/streamsession.cpp`) el audio Opus decodificado va a una cola de SDL con un tamaño base (`audio_buffer_size`, 9600 bytes = 50 ms por defecto). Se rellena hasta 2× ese tamaño y, si pasa de 3×, se vacía y sigue desde lo más nuevo (`SDL_ClearQueuedAudio`). Así el sonido nunca se queda atrasado mucho tiempo.
+
+En el navegador, el audio de WebRTC pasa por el jitter buffer del navegador (NetEq), que la app no puede vaciar. Con pérdidas crecía y el sonido quedaba atrasado (2026-11-21). Desde T-38 la app reproduce el audio con la regla de chiaki:
+
+- El puente abre un DataChannel `audio` (sin orden ni reenvíos) y manda cada paquete Opus del PS5 con una cabecera de 8 bytes: versión `1`, reservado, secuencia `u16` y marca de tiempo `u32` en muestras a 48 kHz, en little-endian (`src/audioframe.hpp`). Hasta que el navegador lo pide con un byte `1` por ese canal, el audio sigue por la pista de WebRTC.
+- El navegador lo pide solo si tiene WebCodecs con Opus (`AudioDecoder.isConfigSupported`) y `AudioWorklet` a 48 kHz. Si no, se queda con la pista de WebRTC, como antes.
+- `DcAudioPlayer` descarta los paquetes que llegan fuera de orden, los decodifica con `AudioDecoder` y los pasa a un `AudioWorklet` con una cola circular. La cola tiene un objetivo según la prioridad (20 / 40 / 80 ms para Latencia mínima / Equilibrado / Fluidez). Empieza a sonar al llegar al objetivo. Si pasa de 3× el objetivo, descarta lo viejo y baja al objetivo. Si se vacía, suena silencio y vuelve a esperar al objetivo.
+- Diferencias con chiaki: los objetivos son menores, porque el navegador no tiene el búfer de dispositivo de SDL además de la cola. Y tras quedarse vacía espera al objetivo antes de volver a sonar, para no dar chasquidos. En el iPhone se pide `navigator.audioSession.type = "playback"` para que suene con el interruptor de silencio, y el `AudioContext` arranca con el primer toque si iOS lo deja suspendido.
+- El overlay muestra "audio como chiaki: N ms (cola T) · cortes · descartes". N es la cola más la latencia de salida del dispositivo.
+
+### 6. Recomendaciones (no son código)
 
 Se muestran en la ayuda de la página de Ajustes:
 
@@ -72,10 +84,12 @@ Se muestran en la ayuda de la página de Ajustes:
 
 - `settings` gana `latencyMode: "low" | "balanced" | "smooth"` (por defecto `"balanced"`), por consola como el resto ([TS-03](TS-03-webrtc-y-senalizacion.md)).
 - `session.start` no cambia: el puente lee `latencyMode` de los ajustes de la consola y decide si escribe la extensión.
+- DataChannel `audio` (puente → navegador, binario, cabecera de 8 bytes de la sección 5); el navegador manda el byte `1` para recibir el audio por ahí.
 - `stats` gana `latencyMode` (informativo); la oferta SDP lleva `a=x-chiaki-latency-mode`. El desglose sale de `getStats()` en el navegador.
 
 ## Código de chiaki-ng que se reutiliza
 
+- `gui/src/streamsession.cpp` (`PushAudioFrame`, `AudioOutDrainThreadMain`): la regla de la cola de audio.
 - `lib/src/videoreceiver.c`: referencia de cuándo un frame está completo, el punto en el que el puente lo empaqueta.
 
 ## Riesgos
@@ -87,6 +101,7 @@ Se muestran en la ayuda de la página de Ajustes:
 
 ## Pruebas
 
+- Puente: la cabecera del DataChannel `audio` (`audio_dc_frame`). `vitest`: lectura de la cabecera y orden de la secuencia con la vuelta de 16 bits. Playwright (`e2e/audio.spec.ts`): el overlay muestra "audio como chiaki" y la cola no pasa de 3× el objetivo.
 - Puente: la oferta incluye `a=extmap:<id> http://www.webrtc.org/experiments/rtp-hdrext/playout-delay`, y los paquetes llevan la extensión solo con `latencyMode: "low"` y la extensión aceptada.
 - `vitest`: el bucle de muestreo envía solo cuando cambia el estado, y el teclado envía en el mismo evento.
 - Manual: jitter buffer del overlay con "Latencia mínima" frente a "Fluidez" en la Wi-Fi de casa, y la medición con cámara de la sección 4.
