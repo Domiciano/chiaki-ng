@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import StatsOverlay, { describePath } from '../components/StatsOverlay';
+import StatsOverlay, { describeConnection } from '../components/StatsOverlay';
 import { ExitDialog, KeyboardDialog, PinDialog } from '../components/Dialogs';
 import { GamepadPoller, type PadInfo } from '../input/GamepadPoller';
 import { StreamPeer, type ClientStats } from '../rtc/StreamPeer';
@@ -330,7 +330,7 @@ export default function StreamView() {
     (videoRef.current as WebkitVideo | null)?.webkitEnterFullscreen?.();
   };
 
-  const path = describePath(bridgeStats?.tsPath);
+  const path = describeConnection(bridgeStats);
   const over = phase === 'ended' || phase === 'failed';
 
   // FS-04 R6: open the toolbar and fold it again after TOOLBAR_IDLE_MS without activity.

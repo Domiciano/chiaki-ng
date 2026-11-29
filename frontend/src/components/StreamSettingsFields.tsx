@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 // Resolution / FPS / bitrate fields, shared by the defaults (Ajustes) and per-console settings.
 
-import type { LatencyMode, StreamSettings } from '../types/protocol';
-import { LATENCY_MODE_LABEL } from './StatsOverlay';
+import type { ConnectionMode, LatencyMode, StreamSettings } from '../types/protocol';
+import { CONNECTION_MODE_LABEL, LATENCY_MODE_LABEL } from './StatsOverlay';
 
 /** chiaki_connect_video_profile_preset bitrates (lib/src/session.c), kbps. */
 export const AUTO_BITRATE: Readonly<Record<StreamSettings['resolution'], number>> = { '360p': 2000, '540p': 6000, '720p': 10000, '1080p': 15000 };
@@ -22,7 +22,7 @@ export interface QualityDraft {
 }
 
 export function draftFrom(s: StreamSettings): QualityDraft {
-  const settings = { ...s, latencyMode: s.latencyMode ?? 'balanced' };
+  const settings = { ...s, latencyMode: s.latencyMode ?? 'balanced', connectionMode: s.connectionMode ?? 'auto' };
   return { settings, manual: s.bitrateKbps > 0, bitrate: s.bitrateKbps > 0 ? s.bitrateKbps : AUTO_BITRATE[s.resolution] };
 }
 
@@ -32,7 +32,7 @@ export function settingsFrom(d: QualityDraft): StreamSettings {
 
 export function describeQuality(s: StreamSettings): string {
   const rate = s.bitrateKbps > 0 ? `máx. ${kbps(s.bitrateKbps)} kbps` : `automático (${kbps(AUTO_BITRATE[s.resolution])} kbps)`;
-  return `${s.resolution} · ${s.fps} fps · ${rate} · ${LATENCY_MODE_LABEL[s.latencyMode ?? 'balanced']}`;
+  return `${s.resolution} · ${s.fps} fps · ${rate} · ${LATENCY_MODE_LABEL[s.latencyMode ?? 'balanced']} · ${CONNECTION_MODE_LABEL[s.connectionMode ?? 'auto']}`;
 }
 
 export default function StreamSettingsFields({ draft, onChange, disabled }: { draft: QualityDraft; onChange: (d: QualityDraft) => void; disabled?: boolean }) {
@@ -80,6 +80,17 @@ export default function StreamSettingsFields({ draft, onChange, disabled }: { dr
           <option value="low">Latencia mínima (red estable; con pérdidas el sonido se puede atrasar)</option>
           <option value="balanced">Equilibrado (recomendado)</option>
           <option value="smooth">Fluidez (datos móviles, relé: más colchón, menos tirones)</option>
+        </select>
+      </label>
+      <label>
+        Conexión
+        <select disabled={disabled} value={settings.connectionMode} onChange={(e) => onChange({ ...draft, settings: { ...settings, connectionMode: e.target.value as ConnectionMode } })}>
+          <option value="auto">Automático (LAN si estás en casa; si no, Tailscale)</option>
+          <option value="lan">LAN (red de casa, sin pasar por Tailscale)</option>
+          <option value="tailscale">Tailscale (fuera de casa, por el PC)</option>
+          <option value="internet" disabled>
+            Internet (PlayStation Network) — próximamente
+          </option>
         </select>
       </label>
     </>

@@ -74,7 +74,14 @@ El navegador no tiene sockets UDP, así que no puede hablar Remote Play. Cada mo
   - El puente ofrece solo el candidato de la IP LAN, y el de Tailscale solo en modo Tailscale. Así el modo elegido es el camino real.
   - **La página tiene que llegar por HTTPS:** la Gamepad API, WebCodecs y `AudioWorklet` exigen contexto seguro.
     - Con Tailscale encendido, la página sigue en `https://<pc>.ts.net` y solo el video va por la LAN.
-    - Con Tailscale apagado, `serve/server.mjs` atiende también en `https://<ip-lan>:8443`, con un certificado de una CA local. Esa CA se crea una vez y el jugador la instala en cada dispositivo (en iOS, un perfil). Sin el certificado, la app muestra cómo instalarlo.
+    - Con Tailscale apagado, `serve/server.mjs` atiende también en `https://<ip-lan>:8443`, con un certificado de una CA local (`serve/make-lan-cert.ps1`, en `%LOCALAPPDATA%\chiaki-web	ls`). La CA se crea una vez, su clave no sale del PC, y el jugador instala `ca.crt` en cada dispositivo. La descarga está en `/ca.crt`; en iOS se instala como perfil y se activa en Ajustes → General → Información → Ajustes de certificados. El certificado del servidor dura 825 días, el máximo que acepta iOS.
+  - **Firewall de Windows:** reglas de entrada para la red local, que necesitan administrador:
+    - UDP 50000–50100 al puente;
+    - TCP 8443 a `node.exe`.
+
+    Las dos limitadas a `LocalSubnet`.
+  - **IP LAN del PC:** se detecta como la dirección del PC en la misma /24 que el PS5 (`BRIDGE_MANUAL_HOSTS`). ZeroTier y otros adaptadores con puerta de enlace no cuentan.
+- **Automático en la web:** el puente ofrece los dos candidatos (LAN y Tailscale), escuchando en todas las interfaces pero anunciando solo esos dos. El ICE del navegador usa el que responda. Si los dos responden, el overlay dice cuál quedó (`connection` en `stats`, según la dirección local del par elegido).
 - **Internet:**
   - El puente gana el modo PSN de TS-08 y TS-09: `session.start {hostId, connection: "internet"}` sigue el orden de §2 con el token del nodo.
   - **Nodo portátil:** el mismo paquete de Windows, con un ajuste `BRIDGE_ROLE=portable`. Ese nodo no busca consolas en su LAN y solo ofrece las de la cuenta de PSN.

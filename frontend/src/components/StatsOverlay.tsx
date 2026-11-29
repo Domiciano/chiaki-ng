@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 import type { ClientStats } from '../rtc/StreamPeer';
-import type { BridgeStats, LatencyMode } from '../types/protocol';
+import type { BridgeStats, LatencyMode, ConnectionMode } from '../types/protocol';
 import { formatBytes } from '../format';
 
 export function describePath(tsPath: string | undefined): { label: string; relay: boolean } {
@@ -17,6 +17,16 @@ const kbps = (v: number | null | undefined) => (v === null || v === undefined ||
 
 export const LATENCY_MODE_LABEL: Record<LatencyMode, string> = { low: 'latencia mínima', balanced: 'equilibrado', smooth: 'fluidez' };
 
+export const CONNECTION_MODE_LABEL: Record<ConnectionMode, string> = { auto: 'Automático', lan: 'LAN', tailscale: 'Tailscale', internet: 'Internet' };
+
+/** Overlay "Conexión" line (TS-19): the LAN has no Tailscale route to show. */
+export function describeConnection(bridge: BridgeStats | null): { label: string; relay: boolean } {
+  if (bridge?.connection === 'lan') return { label: 'LAN (red de casa, sin Tailscale)', relay: false };
+  if (bridge?.connection === 'internet') return { label: 'Internet (PlayStation Network)', relay: false };
+  const path = describePath(bridge?.tsPath);
+  return { label: `Tailscale · ruta ${path.label}`, relay: path.relay };
+}
+
 /** How far the sound runs behind the image, from both jitter buffers; null if under 60 ms. */
 export function audioLagMs(c: ClientStats | null): number | null {
   if (!c || c.audioJitterBufferMs === null || c.jitterBufferMs === null) return null;
@@ -30,7 +40,7 @@ export interface LatencyInfo {
 }
 
 export default function StatsOverlay({ bridge, client, latency }: { bridge: BridgeStats | null; client: ClientStats | null; latency?: LatencyInfo }) {
-  const path = describePath(bridge?.tsPath);
+  const path = describeConnection(bridge);
   const lag = audioLagMs(client);
   const net = client?.rttMs !== null && client?.rttMs !== undefined ? client.rttMs / 2 : null;
   return (
@@ -67,7 +77,7 @@ export default function StatsOverlay({ bridge, client, latency }: { bridge: Brid
         </div>
       )}
       {bridge?.sessionBytes !== undefined && <div>Datos de esta sesión: {formatBytes(bridge.sessionBytes)}</div>}
-      <div className={path.relay ? 'warn' : ''}>Ruta: {path.label}</div>
+      <div className={path.relay ? 'warn' : ''}>Conexión: {path.label}</div>
       {path.relay && <div className="warn">Conexión por relé: más latencia. Revisa la ruta directa de Tailscale.</div>}
     </div>
   );

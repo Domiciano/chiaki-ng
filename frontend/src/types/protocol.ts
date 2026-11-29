@@ -12,6 +12,8 @@ export interface Host {
   target: 'ps5' | 'ps4';
   manual: boolean;
   runningApp?: string;
+  /** FS-17: the console's connection mode (bridges with TS-19). */
+  connectionMode?: ConnectionMode;
 }
 
 export interface StreamSettings {
@@ -23,9 +25,14 @@ export interface StreamSettings {
    *  browser for a minimal buffer that still grows with jitter; "smooth" keeps the browser's buffer and
    *  lip-syncs audio and video. */
   latencyMode: LatencyMode;
+  /** FS-17: how this console is reached. Absent from bridges older than TS-19. */
+  connectionMode?: ConnectionMode;
 }
 
 export type LatencyMode = 'low' | 'balanced' | 'smooth';
+
+/** FS-17, TS-19: "lan" home network, "tailscale" through the tunnel, "internet" PSN; "auto" tries in order. */
+export type ConnectionMode = 'auto' | 'lan' | 'tailscale' | 'internet';
 
 export type SessionState = 'connecting' | 'streaming' | 'ended';
 
@@ -88,7 +95,7 @@ export type ClientMessage =
   | { type: 'usage.get'; hostId: string }
   | { type: 'usage.reset'; hostId: string }
   | { type: 'usage.tag'; hostId: string; sessionId: number; network: Network }
-  | { type: 'session.start'; hostId: string }
+  | { type: 'session.start'; hostId: string; connection?: ConnectionMode }
   | { type: 'sdp.answer'; sdp: string }
   | { type: 'ice.candidate'; candidate: string; mid: string }
   | { type: 'session.pin'; pin: string }
@@ -141,6 +148,8 @@ export interface BridgeStats {
   height: number;
   rttMs?: number;
   tsPath: string; // 'direct' | 'derp:<region>' | 'local' | 'unknown'
+  /** The path in use (TS-19). */
+  connection?: 'lan' | 'tailscale' | 'internet';
   remoteAddress?: string;
 }
 

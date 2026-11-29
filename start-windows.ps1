@@ -3,6 +3,7 @@
 #   - chiaki-web-bridge (native, MSYS2 build) on 127.0.0.1:8090, ICE on the Tailscale IP
 #   - serve/server.mjs on 127.0.0.1:8080 (static UI + /signal proxy + /health)
 #   - tailscale serve terminates HTTPS at https://<host>.<tailnet>.ts.net
+#   - optional: https://<LAN IP>:8443 for the "lan" mode with Tailscale off (TS-19; serve/make-lan-cert.ps1)
 # Usage: powershell -ExecutionPolicy Bypass -File start-windows.ps1 [-Stop]
 param([switch]$Stop, [string]$ManualHosts = "192.168.1.2",
 	[string]$ChiakiBridgeDir = (Join-Path (Split-Path $PSScriptRoot -Parent) 'chiaki-web-bridge'))
@@ -33,6 +34,15 @@ Start-Process powershell -WindowStyle Hidden -ArgumentList '-ExecutionPolicy', '
 	"& '$ChiakiBridgeDir\run-windows.ps1' -ManualHosts '$ManualHosts' *> '$logs\bridge.log'"
 
 $env:PUBLIC_HOST = $publicHost
+# This PC on the console's network: same /24 as the PS5 (TS-19). ZeroTier and VPNs don't count.
+$ps5 = ($ManualHosts -split '[,; ]+' | Where-Object { $_ -match '^\d+\.\d+\.\d+\.\d+$' } | Select-Object -First 1)
+$lanIp = $null
+if ($ps5) {
+	$prefix = $ps5.Substring(0, $ps5.LastIndexOf('.') + 1)
+	$lanIp = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress.StartsWith($prefix) } | Select-Object -First 1).IPAddress
+}
+$tlsDir = Join-Path $env:LOCALAPPDATA "chiaki-web\tls"
+if ($lanIp) { $env:LAN_IP = $lanIp; $env:LAN_TLS_DIR = $tlsDir }
 Start-Process node -WindowStyle Hidden -ArgumentList "`"$root\serve\server.mjs`"" `
 	-RedirectStandardOutput "$logs\web.log" -RedirectStandardError "$logs\web.err.log"
 
@@ -41,6 +51,8 @@ try { $h = Invoke-RestMethod http://127.0.0.1:8080/health -TimeoutSec 5 } catch 
 Write-Host "Salud: $($h | ConvertTo-Json -Compress)"
 Write-Host "Tailscale: $tsIp ($publicHost)"
 Write-Host "Abre en la tablet: https://$publicHost   (logs en $logs)"
+if ($lanIp -and (Test-Path "$tlsDir\lan.crt")) { Write-Host "En casa sin Tailscale: https://${lanIp}:8443 (con el certificado de la CA local instalado)" }
+elseif ($lanIp) { Write-Host "Modo LAN sin Tailscale: falta el certificado: powershell -File '$root\serve\make-lan-cert.ps1' -LanIp $lanIp" }
 if (-not ((& $ts serve status) -match '8080')) {
 	Write-Host "Falta 'tailscale serve': & '$ts' serve --bg --https=443 http://127.0.0.1:8080"
 }

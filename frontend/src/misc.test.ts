@@ -3,7 +3,7 @@ import { parseAudioDcFrame, seqNewer } from './rtc/DcAudioPlayer';
 import { describe, expect, it } from 'vitest';
 import { isIPv4, isValidPin, isValidPsnAccountId, validateBitrate } from './validation';
 import { DEFAULT_PREFS, loadPrefs, savePrefs } from './prefs';
-import { describePath } from './components/StatsOverlay';
+import { describeConnection, describePath } from './components/StatsOverlay';
 import { AUTO_BITRATE, bitrateWarning, describeQuality, draftFrom } from './components/StreamSettingsFields';
 import { scaleRumble } from './input/GamepadPoller';
 import { latencyModeFromOffer, offersZeroPlayoutDelay } from './rtc/StreamPeer';
@@ -140,5 +140,18 @@ describe('audio over the DataChannel (TS-13)', () => {
     expect(seqNewer(4, 4)).toBe(false);
     expect(seqNewer(0, 0xffff)).toBe(true);
     expect(seqNewer(0xffff, 0)).toBe(false);
+  });
+});
+
+describe('connection modes (FS-17, TS-19)', () => {
+  const base = { type: 'stats' as const, fps: 60, bitrateKbps: 1, framesLost: 0, width: 1, height: 1 };
+  it('labels the path in use', () => {
+    expect(describeConnection({ ...base, tsPath: 'direct', connection: 'lan' })).toEqual({ label: 'LAN (red de casa, sin Tailscale)', relay: false });
+    expect(describeConnection({ ...base, tsPath: 'derp:mia', connection: 'tailscale' }).relay).toBe(true);
+    expect(describeConnection({ ...base, tsPath: 'direct' }).label).toBe('Tailscale · ruta directa');
+    expect(describeConnection(null).label).toBe('Tailscale · ruta desconocida');
+  });
+  it('defaults to automatic for older settings', () => {
+    expect(draftFrom({ resolution: '720p', fps: 60, bitrateKbps: 0, latencyMode: 'balanced' }).settings.connectionMode).toBe('auto');
   });
 });

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
 import type { Host } from '../types/protocol';
+import { CONNECTION_MODE_LABEL } from './StatsOverlay';
 
 const STATE_LABEL: Record<Host['state'], string> = { ready: 'Lista', standby: 'En reposo', unknown: 'Desconocido' };
 
@@ -24,6 +25,7 @@ export default function HostCard({ host, busy, onConnect, onSettings, onWake, on
         {host.target.toUpperCase()} · {host.address || 'sin dirección'}
         {host.manual && ' · agregada por IP'}
         {host.registered ? ' · registrada' : ' · sin registrar'}
+        {host.registered && host.connectionMode && ` · conexión: ${CONNECTION_MODE_LABEL[host.connectionMode]}`}
       </p>
       {host.runningApp && <p className="muted">Jugando: {host.runningApp}</p>}
       {busy && <p className="info">{busy}</p>}
