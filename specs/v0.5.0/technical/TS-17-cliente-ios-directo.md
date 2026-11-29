@@ -1,20 +1,20 @@
-# TS-17 · App de iOS: modo Directo con chiaki-lib y elección de modo
+# TS-17 · App de iOS: modos LAN e Internet con chiaki-lib, y elección de modo
 
 | ID | Versión | Estado | FS que cubre |
 |---|---|---|---|
-| TS-17 | v0.5.0 | Borrador | [FS-15](../functional/FS-15-app-ios-modos.md) |
+| TS-17 | v0.5.0 | Borrador | [FS-15](../functional/FS-15-app-ios-modos.md), [FS-17](../../v0.2.0/functional/FS-17-modos-de-conexion.md) |
 
 ## Contexto
 
-La app de iOS de [TS-16](TS-16-cascara-ios.md) es una cáscara que carga la app web del nodo. El modo Directo añade un cliente nativo de Remote Play que no pasa por el PC, como chiaki-ng de escritorio. El protocolo está en `chiaki-lib` (C, sin Qt), que ya compila para Android y Switch, así que se puede compilar para iOS.
+La app de iOS de [TS-16](TS-16-cascara-ios.md) es una cáscara que carga la app web del nodo. Los modos LAN e Internet ([FS-17](../../v0.2.0/functional/FS-17-modos-de-conexion.md), [TS-19](../../v0.2.0/technical/TS-19-modos-de-conexion.md)) añaden un cliente nativo de Remote Play que no pasa por el PC, como chiaki-ng de escritorio. El modo Tailscale es la cáscara de TS-16. El protocolo está en `chiaki-lib` (C, sin Qt), que ya compila para Android y Switch, así que se puede compilar para iOS.
 
 ## Diseño
 
 ### 1. Repositorio y estructura
 
 - **Repositorio hermano:** el `stream-ios-shell` de TS-16 pasa a llamarse `stream-ios` y contiene las dos partes:
-  - la cáscara del modo Nodo (`WKWebView`);
-  - el cliente del modo Directo (SwiftUI + `chiaki-lib`).
+  - la cáscara del modo Tailscale (`WKWebView`);
+  - el cliente de los modos LAN e Internet (SwiftUI + `chiaki-lib`).
 - **Mínimo:** iOS 16.
 - **Compilación:** en el Mac del jugador con Xcode, como decide TS-16.
 - **`chiaki-lib`:**
@@ -22,7 +22,7 @@ La app de iOS de [TS-16](TS-16-cascara-ios.md) es una cáscara que carga la app 
   - Script `scripts/build-chiaki-lib-ios.sh`, en `stream-ios`.
   - Opciones: `CHIAKI_ENABLE_GUI=OFF`, `CHIAKI_ENABLE_CLI=OFF`, `CHIAKI_ENABLE_TESTS=OFF`, `CHIAKI_LIB_ENABLE_OPUS=ON`, sin FFmpeg (`CHIAKI_ENABLE_FFMPEG_DECODER=OFF`). iOS decodifica con VideoToolbox.
   - Criptografía con OpenSSL 3 compilado para iOS, la misma variante que usan los demás sistemas. mbedTLS (`CHIAKI_LIB_ENABLE_MBEDTLS`) es la alternativa si OpenSSL da problemas al compilar.
-  - Dependencias: Opus; nanopb, jerasure y gf-complete van como submódulos de chiaki-ng. curl y json-c solo hacen falta para PSN (v0.2.0) y no se compilan todavía.
+  - Dependencias: Opus; nanopb, jerasure y gf-complete van como submódulos de chiaki-ng. El modo Internet necesita además curl, json-c y miniupnpc (`holepunch.c`), compilados para iOS con el mismo script.
 - **Puente C ↔ Swift:** un módulo pequeño en C (`ChiakiBridge.c`) con *callbacks* planos. Swift no maneja estructuras de `chiaki-lib` directamente:
   - `session_start(host, regist_key, morning, settings)`;
   - `send_controller(state)`;
@@ -33,18 +33,15 @@ La app de iOS de [TS-16](TS-16-cascara-ios.md) es una cáscara que carga la app 
 | Consola | Origen |
 |---|---|
 | Del nodo | `hosts.list` por la señalización de siempre ([TS-03](../../v0.1.0/technical/TS-03-webrtc-y-senalizacion.md)), desde la URL del nodo guardada |
-| Directas | `chiaki_discovery` en la red local y las IP guardadas en el iPhone |
+| Registradas en el iPhone | El Llavero (§4), con la IP guardada y el descubrimiento unicast en la LAN |
+| De la cuenta de PlayStation | `chiaki_holepunch_list_devices`, si hay sesión iniciada |
 
-Se unen por `serverMac` (o `hostId`). Cada consola guarda `connection: "auto" | "node" | "direct"` en `UserDefaults`.
+- Se unen por `serverMac` / DUID.
+- Cada consola guarda `connectionMode: "auto" | "lan" | "tailscale" | "internet"` en `UserDefaults`.
+- **Automático** prueba LAN, luego Tailscale y luego Internet, con los tiempos de [TS-19 §1](../../v0.2.0/technical/TS-19-modos-de-conexion.md). Se repite al volver a la app.
+- **Tailscale:** abre la `WKWebView` de TS-16 en `/stream/<hostId>`. La pantalla de Consolas es nativa en los tres modos.
 
-**Automático:** antes de mostrar "Conectar", la app manda un descubrimiento unicast a la IP guardada del PS5, con 1 s de espera.
-- Si responde, usa Directo.
-- Si no, usa Nodo.
-- El resultado se muestra en la tarjeta y se repite al volver a la app.
-
-**Modo Nodo:** abre la `WKWebView` de TS-16 en `/stream/<hostId>`. La pantalla de Consolas es nativa en los dos modos, así que la cáscara ya no empieza en la portada de la web.
-
-### 3. Sesión directa
+### 3. Sesión en LAN e Internet
 
 - **Video:**
   - El *sink* de video de `chiaki-lib` entrega cada frame H.264 o HEVC completo (`video_sample_cb`).
@@ -78,18 +75,18 @@ Se unen por `serverMac` (o `hostId`). Cada consola guarda `connection: "auto" | 
   - Solo lo atiende si el cliente llega por la red de casa o por Tailscale (la misma comprobación de origen que la señalización, [FS-01](../../v0.1.0/functional/FS-01-acceso-y-seguridad.md)).
   - Cada exportación queda en el log del nodo, sin las claves.
   - Cambio en el puente: tarea T-508.
-- **Despertar:** `chiaki_discovery_wakeup` con la credencial de registro, a la IP guardada.
+- **Despertar en LAN:** `chiaki_discovery_wakeup` con la credencial de registro, a la IP guardada. En Internet se despierta a través de PSN (§5).
 
-### 5. Directo fuera de casa por Tailscale
+### 5. Modo Internet
 
-- El PC de casa ya está en Tailscale. Para que el iPhone alcance el PS5 sin pasar por el puente, el PC anuncia la red de casa:
-  - `tailscale set --advertise-routes=192.168.1.0/24` (red de casa de este proyecto);
-  - el jugador aprueba la ruta en la consola de administración de Tailscale.
-- **Paquetes:**
-  - El túnel tiene MTU 1280 y `chiaki-lib` negocia el tamaño de paquete con el PS5.
-  - Riesgo: si el PS5 manda paquetes más grandes, se fragmentan. Se mide en T-512.
-- **Descubrimiento:** por el túnel no hay *broadcast*, así que se usa la IP guardada (unicast).
-- **Despertar:** el paquete de encendido es UDP unicast a la IP del PS5, y pasa por la ruta.
+- Es lo mismo que la §3, pero la conexión la abre el *hole punching* de PSN, en el orden que hace chiaki ([TS-19](../../v0.2.0/technical/TS-19-modos-de-conexion.md), "Cómo lo hace chiaki" §2): `holepunch_session_init` → `upnp_discover` → `session_create` → `create_offer` → `session_start(duid)` → `punch_hole(CTRL)`, y luego `chiaki_session` con `holepunch_session`.
+- La adivinación de puertos va activa por defecto, porque los datos móviles suelen tener NAT simétrico.
+- **Inicio de sesión en PlayStation:**
+  - Una `WKWebView` abre la URL de inicio de sesión de chiaki e intercepta la redirección a `remoteplay/redirect`, como `PSNLoginDialog.qml`.
+  - El canje y el refresco de tokens son `psntoken.cpp` traducido a Swift.
+  - Los tokens van al Llavero (`stream-ios.psn`).
+- **DUID:** se genera una vez con `chiaki_holepunch_generate_client_device_uid` y se guarda en el Llavero.
+- **Registro y encendido por internet:** con `holepunch_info` y el comando de PSN, como chiaki.
 
 ### 6. Permisos de iOS
 
@@ -98,17 +95,19 @@ Se unen por `serverMac` (o `hostId`). Cada consola guarda `connection: "auto" | 
   - Necesita el *entitlement* `com.apple.developer.networking.multicast`, que Apple solo concede a cuentas de pago.
   - Con el Apple ID gratuito no hay *broadcast*: se usa descubrimiento unicast a IP conocidas, la del nodo o la escrita a mano.
   - Se comprueba en el spike T-509.
+- El modo Internet no necesita permisos especiales: es UDP saliente y UPnP por la red local (cubierto por `NSLocalNetworkUsageDescription`).
 - **`UIBackgroundModes`:** ninguno. Al pasar a segundo plano se suelta el mando y se para la sesión, igual que la web.
 
 ## Contratos
 
 - **Señalización** (nodo): `hosts.export {hostId}` → `{hostId, registKey, morning, serverMac}`. Solo para clientes de la red de casa o de Tailscale, y se registra en el log.
-- **Consumo de datos:** `usage.add {hostId, bytes, seconds, network, mode: "direct"}`, para que el nodo guarde las sesiones directas en su historial (FS-15 R4).
+- **Consumo de datos:** `usage.add {hostId, bytes, seconds, network, connection: "lan" | "internet"}`, para que el nodo guarde las sesiones directas en su historial (FS-15 R4).
 - **Llavero:** servicio `stream-ios.console`, cuenta `serverMac`, con un JSON `{registKey, morning, name, ip}`.
 
 ## Código de chiaki-ng que se reutiliza
 
-- `lib/` entero: sesión, Takion, FEC, discovery, regist, Opus y la cola de controlador.
+- `lib/` entero: sesión, Takion, FEC, discovery, regist, Opus, la cola de controlador y `remote/` (*hole punching* y RUDP).
+- `gui/src/psntoken.cpp`, `psnaccountid.cpp` y `qml/PSNLoginDialog.qml`: el inicio de sesión en PlayStation.
 - `gui/src/streamsession.cpp`: la regla de la cola de audio y el manejo de eventos.
 - `gui/src/controllermanager.cpp`: el panel táctil y el giroscopio del DualSense.
 - `android/`: ejemplo de compilar `chiaki-lib` sin Qt para un sistema móvil, desde el `CMakeLists.txt` raíz.
@@ -118,9 +117,9 @@ Se unen por `serverMac` (o `hostId`). Cada consola guarda `connection: "auto" | 
 
 - **Licencia:** `chiaki-lib` es AGPL-3.0 con excepción de OpenSSL. Para uso propio por AltStore no hay problema, pero el código de `stream-ios` debe ser AGPL si se distribuye.
 - **Entitlement de multicast:** sin él no hay descubrimiento automático. Mitigación: IP del nodo o escrita a mano.
-- **Fragmentación por Tailscale** (§5): puede dar pérdidas fuera de casa. Mitigación: Automático elige Nodo si las pérdidas pasan de un umbral.
+- **Modo Internet con NAT estricto en los dos lados:** el router de casa no tiene UPnP. Mitigación: la adivinación de puertos y, si falla, el modo Tailscale ([TS-19](../../v0.2.0/technical/TS-19-modos-de-conexion.md), Riesgos).
 - **Compilación de OpenSSL o Opus para iOS:** es el primer bloqueo posible. Se comprueba en el spike T-509 antes de escribir pantallas.
-- **Batería y temperatura:** el modo Directo decodifica en el iPhone igual que Safari, así que el consumo es parecido. El nodo no ahorra decodificación.
+- **Batería y temperatura:** LAN e Internet decodifican en el iPhone igual que Safari, así que el consumo es parecido. El nodo no ahorra decodificación.
 
 ## Pruebas
 
@@ -132,4 +131,5 @@ Se unen por `serverMac` (o `hostId`). Cada consola guarda `connection: "auto" | 
 - Puente: `hosts.export` solo responde a orígenes permitidos y no escribe claves en el log.
 - Manual en el iPhone con el PS5:
   - CA-15.1 a CA-15.7;
-  - latencia con cámara (CA-15.5) frente al modo Nodo y frente a chiaki-ng de escritorio.
+  - latencia con cámara (CA-15.5) frente a Tailscale y frente a chiaki-ng de escritorio;
+  - modo Internet con datos móviles y sin Tailscale, 30 minutos.

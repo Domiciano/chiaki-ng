@@ -19,11 +19,11 @@
 | Versión | Alcance | Specs |
 |---|---|---|
 | [v0.1.0](v0.1.0/devprogress.md) | MVP: descubrimiento, registro, streaming, control Bluetooth, despliegue docker-compose, acceso remoto por Tailscale | FS-01..FS-06, TS-00..TS-07, TS-13 |
-| [v0.2.0](v0.2.0/devprogress.md) | (Opcional) Remoto vía PSN: login Sony, conexión por hole-punch, TURN | FS-07..FS-08, TS-08..TS-09 |
+| [v0.2.0](v0.2.0/devprogress.md) | Modos de conexión LAN / Tailscale / Internet en las tres apps; modo Internet vía PSN (login Sony, hole-punch) | FS-07..FS-08, FS-17, TS-08..TS-09, TS-19 |
 | [v0.3.0](v0.3.0/devprogress.md) | DualSense completo, micrófono, calidad HEVC | FS-09..FS-11, TS-10..TS-12 |
 | [v0.4.0](v0.4.0/devprogress.md) | PC con Sunshine (protocolo de Moonlight): ratón, teclado y touch | FS-12..FS-13, TS-14..TS-15 |
-| [v0.5.0](v0.5.0/devprogress.md) | App para iPhone y iPad, instalada con AltStore: modo Nodo (app web con vibración, gatillos y luz del DualSense) o modo Directo al PS5 con `chiaki-lib` | FS-14..FS-15, TS-16..TS-17 |
-| [v0.6.0](v0.6.0/devprogress.md) | App para SteamOS: chiaki-ng con modo Directo o modo Nodo (WebRTC desde el puente) | FS-16, TS-18 |
+| [v0.5.0](v0.5.0/devprogress.md) | App para iPhone y iPad, instalada con AltStore: modos LAN e Internet con `chiaki-lib`, y Tailscale con la app web del nodo (vibración, gatillos y luz del DualSense) | FS-14..FS-15, TS-16..TS-17 |
+| [v0.6.0](v0.6.0/devprogress.md) | App para SteamOS: chiaki-ng con modos LAN e Internet, y Tailscale por WebRTC desde el nodo | FS-16, TS-18 |
 
 Hoja de ruta y criterios de salida: [ROADMAP.md](ROADMAP.md).
 

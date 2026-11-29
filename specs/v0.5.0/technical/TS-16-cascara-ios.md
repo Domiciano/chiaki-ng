@@ -14,7 +14,7 @@ Instalar fuera de la App Store exige firmar la app. Con un Apple ID gratuito la 
 
 ### 1. Cáscara
 
-- Repositorio hermano `stream-ios` (junto a `stream-web` y los puentes), proyecto Xcode en Swift, iOS 16 o posterior. Contiene también el modo Directo ([TS-17](TS-17-cliente-ios-directo.md)).
+- Repositorio hermano `stream-ios` (junto a `stream-web` y los puentes), proyecto Xcode en Swift, iOS 16 o posterior. Contiene también los modos LAN e Internet ([TS-17](TS-17-cliente-ios-directo.md)).
 - Una sola vista: `WKWebView` a pantalla completa que carga la URL de la app web (configurable la primera vez; por defecto la de Tailscale del PC). Sin barras, con `safe area` como la app de la pantalla de inicio.
 - WebRTC, la Gamepad API y el audio funcionan dentro de `WKWebView` igual que en Safari (mismo motor). El mando sigue entrando por la Gamepad API; la cáscara solo añade la salida hacia el mando.
 - Ajustes de `WKWebView`: `allowsInlineMediaPlayback`, `mediaTypesRequiringUserActionForPlayback = []`, sin gestos de navegación atrás.

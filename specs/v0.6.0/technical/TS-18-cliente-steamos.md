@@ -1,21 +1,21 @@
-# TS-18 · App de SteamOS: chiaki-ng con transporte de Nodo
+# TS-18 · App de SteamOS: chiaki-ng con transporte de nodo (modo Tailscale)
 
 | ID | Versión | Estado | FS que cubre |
 |---|---|---|---|
-| TS-18 | v0.6.0 | Borrador | [FS-16](../functional/FS-16-app-steamos.md) |
+| TS-18 | v0.6.0 | Borrador | [FS-16](../functional/FS-16-app-steamos.md), [FS-17](../../v0.2.0/functional/FS-17-modos-de-conexion.md) |
 
 ## Contexto
 
-chiaki-ng ya funciona en SteamOS: se distribuye como Flatpak (`scripts/flatpak/`) y aprovecha el giroscopio y los hápticos del Steam Deck (`CHIAKI_ENABLE_STEAMDECK_NATIVE`). Eso cubre el modo Directo. Falta el modo Nodo: recibir la sesión del puente (`chiaki-web-bridge`) en lugar de hablar con el PS5.
+chiaki-ng ya funciona en SteamOS: se distribuye como Flatpak (`scripts/flatpak/`) y aprovecha el giroscopio y los hápticos del Steam Deck (`CHIAKI_ENABLE_STEAMDECK_NATIVE`). Con eso ya funcionan los modos LAN e Internet: chiaki-ng ya conecta por PSN con `InitiatePsnConnection` ([TS-19](../../v0.2.0/technical/TS-19-modos-de-conexion.md) §4). Falta el modo Tailscale: recibir la sesión del puente (`chiaki-web-bridge`) en lugar de hablar con el PS5. Además hace falta el selector común de modo.
 
 ## Decisión
 
 | ID | Decisión | Alternativa descartada | Motivo |
 |---|---|---|---|
-| D1 | **Extender chiaki-ng** con un transporte de Nodo dentro de su propia interfaz (Qt/QML). Va detrás de la opción `CHIAKI_GUI_ENABLE_NODE` (tri-estado `AUTO\|ON\|OFF`) | Una app aparte: Chromium en modo quiosco con la app web para Nodo, y que lance chiaki-ng para Directo | Una sola app y un solo flujo con el mando, que es lo que pide FS-16. En Nodo se reutilizan el decodificador, el render (libplacebo/Vulkan), el audio, los hápticos y el mapeo de mandos de chiaki-ng. Con Chromium serían dos apps, con menos control de los hápticos del Steam Deck y doble navegación |
+| D1 | **Extender chiaki-ng** con un transporte de nodo dentro de su propia interfaz (Qt/QML). Va detrás de la opción `CHIAKI_GUI_ENABLE_NODE` (tri-estado `AUTO\|ON\|OFF`) | Una app aparte: Chromium en modo quiosco con la app web para Tailscale, y que lance chiaki-ng para LAN e Internet | Una sola app y un solo flujo con el mando, que es lo que pide FS-16. En Nodo se reutilizan el decodificador, el render (libplacebo/Vulkan), el audio, los hápticos y el mapeo de mandos de chiaki-ng. Con Chromium serían dos apps, con menos control de los hápticos del Steam Deck y doble navegación |
 | D2 | El código vive en **este repositorio (`chiaki-ng`)**, en la rama `steamos-node`, para poder proponerlo a chiaki-ng | Un repositorio hermano nuevo | El cambio toca `gui/` por dentro. Fuera de este repositorio habría que duplicar la interfaz |
 | D3 | WebRTC con **libdatachannel**, la misma biblioteca del puente | libwebrtc de Google | libdatachannel es pequeña, en C++, y ya está probada con el puente. libwebrtc es enorme para compilar en Flatpak |
-| D4 | El audio del Nodo llega por el **DataChannel `audio`** ([TS-13 §5](../../v0.1.0/technical/TS-13-latencia-minima.md#5-audio-como-en-chiaki)) y lo decodifica el Opus de `chiaki-lib` | Pista RTP de audio con jitter buffer | Así el audio entra a la misma cola de chiaki-ng (`PushAudioFrame`), con la misma regla, sin un jitter buffer más |
+| D4 | El audio en modo Tailscale llega por el **DataChannel `audio`** ([TS-13 §5](../../v0.1.0/technical/TS-13-latencia-minima.md#5-audio-como-en-chiaki)) y lo decodifica el Opus de `chiaki-lib` | Pista RTP de audio con jitter buffer | Así el audio entra a la misma cola de chiaki-ng (`PushAudioFrame`), con la misma regla, sin un jitter buffer más |
 
 **Puerta de viabilidad:** el spike T-601 recibe el video del puente con libdatachannel, lo decodifica con el FFmpeg de chiaki-ng y lo pinta, en un Steam Deck. Si el render o la latencia no llegan a CA-16.5, se vuelve a la alternativa de D1.
 
@@ -55,19 +55,20 @@ chiaki-ng ya funciona en SteamOS: se distribuye como Flatpak (`scripts/flatpak/`
   - El `rumble` con `source: "haptics"` se reproduce con los hápticos de chiaki-ng.
 - **Prioridad de latencia:**
   - Se lee de la oferta (`a=x-chiaki-latency-mode`).
-  - Sin jitter buffer propio: cada frame se decodifica al llegar, como en Directo.
+  - Sin jitter buffer propio: cada frame se decodifica al llegar, como en LAN.
   - En "Fluidez" se deja un frame de colchón.
 - **Ruta y datos:** el overlay de chiaki-ng suma `tsPath`, `sessionBytes` y `latencyMode`, tomados de `stats`.
 
 ### 3. Interfaz
 
-- **Ajustes → Nodo:** dirección del nodo, prueba de conexión y lista de consolas del nodo.
+- **Ajustes → Nodo de casa:** dirección del nodo, prueba de conexión y lista de consolas del nodo.
 - **Pantalla principal:**
   - las consolas descubiertas y las del nodo se unen por `serverMac`;
-  - selector *Automático / Directo / Nodo* por consola, guardado en `QSettings` (`node/connection/<mac>`).
+  - consolas de la red local, del nodo y de la cuenta de PlayStation, unidas por MAC o DUID;
+  - selector *Automático / LAN / Tailscale / Internet* por consola, guardado en `QSettings` (`connection/<mac>`).
 - **Automático:** descubrimiento unicast con 1 s de espera, como en iOS (TS-17 §2).
-  - Si el PS5 responde, se usa Directo.
-  - Si no, Nodo.
+  - Prueba LAN, luego Tailscale y luego Internet, con los tiempos de TS-19 §1.
+  - LAN e Internet usan `ChiakiTransport`; Tailscale usa `NodeTransport`.
 - Todo navegable con el mando, siguiendo el patrón QML de chiaki-ng: foco en `Item`s, no en la `Window`.
 
 ### 4. Empaquetado
@@ -82,7 +83,7 @@ chiaki-ng ya funciona en SteamOS: se distribuye como Flatpak (`scripts/flatpak/`
 ## Contratos
 
 - Los mismos del navegador (TS-03, TS-13). El puente no distingue un cliente nativo de uno web.
-- `usage.tag` al terminar, como la web. Las sesiones directas se suben con `usage.add {mode: "direct"}`, el mismo mensaje que en iOS (TS-17).
+- `usage.tag` al terminar, como la web. Las sesiones directas se suben con `usage.add {connection: "lan" | "internet"}`, el mismo mensaje que en iOS (TS-17).
 
 ## Código que se reutiliza
 
@@ -101,7 +102,7 @@ chiaki-ng ya funciona en SteamOS: se distribuye como Flatpak (`scripts/flatpak/`
 - **Tamaño del cambio en `StreamSession`:** separar el transporte toca código delicado de sesión. Mitigación: `ChiakiTransport` primero, sin cambio de comportamiento, probado en Directo antes de escribir `NodeTransport`.
 - **libdatachannel en el SDK de Flatpak:** se compila desde el código fuente en el manifiesto, igual que en el puente (CMake, sin dependencias raras).
 - **H.264 solo:** el puente manda H.264 porque es lo que decodifican los navegadores. Para un cliente nativo podría mandar HEVC sin transcodificar, lo que mejora la calidad con el mismo bitrate. Queda como mejora (T-607).
-- **Latencia en modo Nodo:** suma un salto (PS5 → PC → Steam Deck). En la red de casa, Automático elige Directo, así que el Nodo es sobre todo para fuera de casa.
+- **Latencia en modo Tailscale:** suma un salto (PS5 → PC → Steam Deck). En la red de casa, Automático elige LAN, así que Tailscale es sobre todo para fuera de casa.
 
 ## Pruebas
 

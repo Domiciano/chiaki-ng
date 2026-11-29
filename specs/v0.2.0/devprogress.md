@@ -1,6 +1,6 @@
 # devprogress · chiaki-ng Web v0.2.0 (remoto vía PSN)
 
-Alcance: [ROADMAP](../ROADMAP.md#v020--remoto-vía-psn-opcional). Specs: FS-07, FS-08, TS-08, TS-09. Depende de que v0.1.0 esté cerrada. **Opcional desde el 2026-11-19:** el acceso remoto queda cubierto por el perfil Tailscale de v0.1.0 (ver [ROADMAP](../ROADMAP.md)).
+Alcance: [ROADMAP](../ROADMAP.md#v020--remoto-vía-psn-opcional). Specs: FS-07, FS-08, FS-17, TS-08, TS-09, TS-19. Depende de que v0.1.0 esté cerrada. **Opcional desde el 2026-11-19:** el acceso remoto queda cubierto por el perfil Tailscale de v0.1.0 (ver [ROADMAP](../ROADMAP.md)).
 
 ## Tareas
 
@@ -18,6 +18,10 @@ Alcance: [ROADMAP](../ROADMAP.md#v020--remoto-vía-psn-opcional). Specs: FS-07, 
 | T-210 | FS-08 | Bitrate remoto aparte en Ajustes; indicador "Relé TURN" en el overlay | PENDIENTE | | |
 | T-211 | TS-09 | Pruebas manuales E1 y E2, 30 minutos cada una | PENDIENTE | | CA-08.4 |
 | T-212 | — | Actualizar `README.md` (puertos del router, perfil `remote`) | PENDIENTE | | |
+| T-213 | TS-19, FS-17 | `connectionMode` por consola en el nodo y en la web (Automático / LAN / Tailscale / Internet), tarjeta con el modo y `connection` en `stats` y el overlay | PENDIENTE | | CA-17.1, CA-17.5 |
+| T-214 | TS-19 | Web en LAN: candidato ICE con la IP LAN (`BRIDGE_LAN_IP`), uno solo por modo; HTTPS en la LAN con certificado de una CA local y guía para instalarlo | PENDIENTE | | CA-17.2 |
+| T-215 | TS-19 | Nodo portátil (`BRIDGE_ROLE=portable`) para el modo Internet de la web | PENDIENTE | | CA-17.4 |
+| T-216 | TS-19, FS-17 | Modo Internet con datos móviles y sin Tailscale en las tres apps; medir si el router de casa (sin UPnP) deja abrir paso | PENDIENTE | | CA-17.4, CA-17.6, CA-17.7 |
 
 ## Trazabilidad de criterios de aceptación
 
@@ -33,10 +37,16 @@ Alcance: [ROADMAP](../ROADMAP.md#v020--remoto-vía-psn-opcional). Specs: FS-07, 
 | CA-08.3 | T-209 |
 | CA-08.4 | T-211 |
 | CA-08.6 | T-208 |
+| CA-17.1, CA-17.5 | T-213 |
+| CA-17.2 | T-214 |
+| CA-17.3 | Funciona hoy |
+| CA-17.4 | T-207, T-215, T-216 |
+| CA-17.6 | T-208, T-216 |
+| CA-17.7 | T-201, T-216 |
 
 ## Criterios de salida de la versión
 
-- [ ] Todos los CA de FS-07 y FS-08 verificados.
+- [ ] Todos los CA de FS-07, FS-08 y FS-17 verificados en la web.
 - [ ] Sesión remota estable de 30 minutos (E1 y E2).
 - [ ] Sin tokens en el navegador ni en los logs.
 - [ ] Tag `web-v0.2.0` creado y `VERSION` en `0.3.0`.
@@ -47,3 +57,4 @@ Alcance: [ROADMAP](../ROADMAP.md#v020--remoto-vía-psn-opcional). Specs: FS-07, 
 |---|---|
 | 2026-11-19 | Se crean las specs de v0.2.0 (FS-07, FS-08, TS-08, TS-09). |
 | 2026-11-19 | Versión marcada como opcional y de baja prioridad: el perfil Tailscale de v0.1.0 resuelve el acceso remoto. |
+| 2026-11-29 | El jugador pide tres modos de conexión en la web, iOS y SteamOS: LAN, Tailscale e Internet (PSN). Revisado el código de chiaki-ng: inicio de sesión OAuth con la página de Sony (`psnaccountid.h`, `psntoken.cpp`, `PSNLoginDialog.qml`) y *hole punching* por los servidores de PSN (`lib/src/remote/holepunch.c`, `InitiatePsnConnection`). FS-17 y TS-19 los definen para las tres apps. En la web todo pasa por un nodo, porque el navegador no puede hablar Remote Play. El modo Internet deja de ser opcional. |

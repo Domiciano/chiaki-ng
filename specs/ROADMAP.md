@@ -12,15 +12,19 @@ Criterios de salida:
 - Con el perfil Tailscale, un celular en datos móviles abre la web y juega.
 - La latencia de extremo a extremo medida en el overlay (FS-04) es comparable a la del cliente de escritorio en la misma red, con una diferencia de ±15 ms.
 
-## v0.2.0 · Remoto vía PSN (opcional)
+## v0.2.0 · Modos de conexión y modo Internet (PSN)
 
-Iniciar sesión en Sony y conectarse a un PS5 desde fuera de su red.
+Tres modos de conexión por consola, iguales en la web, iOS y SteamOS ([FS-17](v0.2.0/functional/FS-17-modos-de-conexion.md)):
 
-**Prioridad baja desde el 2026-11-19.** Con el perfil Tailscale de v0.1.0 ([TS-06](v0.1.0/technical/TS-06-despliegue-docker-compose.md#perfil-tailscale-recomendado)), el puente vive en la LAN del PS5 y el acceso remoto ya está resuelto sin PSN ni hole punching de Sony. Esta versión solo tiene sentido si se quiere un despliegue sin un host propio en la red del PS5. La v0.3.0 puede hacerse antes que esta.
+- **LAN:** directo al PS5 en la misma red.
+- **Tailscale:** por el nodo de casa, porque el PS5 no puede estar en Tailscale.
+- **Internet:** como chiaki y PS Remote Play. Se inicia sesión en PlayStation y la conexión se abre por los servidores de PSN, sin el nodo.
+
+En la web todo pasa por un nodo, porque el navegador no puede hablar Remote Play. El modo Internet de la web usa un nodo fuera de la red del PS5 (TS-19 §2).
 
 Criterios de salida:
-- Todos los CA de FS-07 y FS-08 se cumplen.
-- Una sesión remota se mantiene estable 30 minutos con el navegador en una red móvil y el puente en la LAN del PS5.
+- Todos los CA de FS-07, FS-08 y FS-17 se cumplen en la web.
+- Una sesión en modo Internet se mantiene estable 30 minutos con datos móviles y sin Tailscale.
 
 ## v0.3.0 · DualSense completo, micrófono y HEVC
 
@@ -42,7 +46,10 @@ Criterios de salida:
 
 ## v0.5.0 · App para iPhone y iPad
 
-App nativa de iOS (repositorio hermano `stream-ios`) con dos modos por consola: **Nodo**, que carga la misma app web del PC de casa y añade la vibración, los gatillos adaptativos y la luz del DualSense (que ningún navegador de iOS permite), y **Directo**, que conecta con el PS5 sin el PC usando `chiaki-lib`, como chiaki o PS Remote Play. Se instala con AltStore y un Apple ID gratuito; AltServer en el PC renueva la firma de 7 días solo, en la Wi-Fi de casa.
+App nativa de iOS (repositorio hermano `stream-ios`) con los tres modos de conexión de FS-17:
+
+- **LAN** e **Internet**: conecta con el PS5 sin el PC usando `chiaki-lib`, como chiaki o PS Remote Play.
+- **Tailscale**: carga la app web del nodo y añade la vibración, los gatillos adaptativos y la luz del DualSense, que ningún navegador de iOS permite. Se instala con AltStore y un Apple ID gratuito; AltServer en el PC renueva la firma de 7 días solo, en la Wi-Fi de casa.
 
 **Puertas de viabilidad** ([v0.5.0/devprogress.md](v0.5.0/devprogress.md)): `T-501`, el DualSense vibra en el iPhone desde la cáscara instalada con AltStore; y `T-509`, `chiaki-lib` compila para iOS y conecta con el PS5.
 
@@ -52,13 +59,16 @@ Criterios de salida:
 
 ## v0.6.0 · App para SteamOS
 
-chiaki-ng con un segundo transporte: en cada consola se elige **Directo** (chiaki-ng de siempre, como Remote Play) o **Nodo** (la sesión llega del puente en el PC de casa, por WebRTC). Así se juega fuera de casa con solo Tailscale y se lleva el control de datos. El código va en este proyecto `chiaki-ng`, rama `steamos-node`, detrás de `CHIAKI_GUI_ENABLE_NODE`, y se distribuye como Flatpak.
+chiaki-ng con los tres modos de conexión de FS-17:
+
+- **LAN** e **Internet**: chiaki-ng de siempre, como Remote Play.
+- **Tailscale**: un transporte nuevo, en el que la sesión llega del puente en el PC de casa por WebRTC. Así se juega fuera de casa con solo Tailscale y se lleva el control de datos. El código va en este proyecto `chiaki-ng`, rama `steamos-node`, detrás de `CHIAKI_GUI_ENABLE_NODE`, y se distribuye como Flatpak.
 
 **Puerta de viabilidad:** el spike `T-601` de [v0.6.0/devprogress.md](v0.6.0/devprogress.md): video del puente decodificado y pintado en el Steam Deck con libdatachannel, con latencia dentro de CA-16.5.
 
 Criterios de salida:
 - Todos los CA de FS-16 se cumplen en el Steam Deck.
-- chiaki-ng sin la opción de Nodo se comporta igual que antes.
+- chiaki-ng sin la opción de nodo se comporta igual que antes.
 
 ## Más adelante (sin versión asignada)
 
