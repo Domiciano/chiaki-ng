@@ -32,6 +32,11 @@
 #include "controllermanager.h"
 #include "settings.h"
 
+#if CHIAKI_GUI_ENABLE_NODE
+#include "nodetransport.h"
+#include <memory>
+#endif
+
 #include <QObject>
 #include <QImage>
 #include <QMouseEvent>
@@ -123,6 +128,9 @@ class SdeckHapticsWorker;
 		uint dpad_touch_shortcut2;
 		uint dpad_touch_shortcut3;
 		uint dpad_touch_shortcut4;
+		// Node mode (TS-18): the stream comes from chiaki-web-bridge at this address, for this console id.
+		QString node_address;
+		QString node_host_id;
 
 	StreamSessionConnectInfo() {}
 	StreamSessionConnectInfo(
@@ -159,6 +167,8 @@ class StreamSession : public QObject
 	Q_PROPERTY(bool muted READ GetMuted WRITE SetMuted NOTIFY MutedChanged)
 	Q_PROPERTY(bool cantDisplay READ GetCantDisplay NOTIFY CantDisplayChanged)
 	Q_PROPERTY(int framesLost READ GetFramesLost NOTIFY FramesLostChanged)
+	// Node mode (FS-16 R4): "Tailscale · direct · 120 MB"; empty otherwise
+	Q_PROPERTY(QString nodeSummary READ GetNodeSummary NOTIFY MeasuredBitrateChanged)
 
 	private:
 		SessionLog log;
@@ -242,6 +252,11 @@ class StreamSession : public QObject
 		RumbleHapticsIntensity rumble_haptics_intensity;
 		bool start_mic_unmuted;
 		bool session_started;
+		bool node_mode = false;
+#if CHIAKI_GUI_ENABLE_NODE
+		std::unique_ptr<node::NodeTransport> node_transport;
+#endif
+		void SetControllerState(ChiakiControllerState *state);
 
 		ChiakiFfmpegDecoder *ffmpeg_decoder;
 		void TriggerFfmpegFrameAvailable();
@@ -338,6 +353,12 @@ class StreamSession : public QObject
 
 		bool IsConnected()	{ return connected; }
 		bool IsConnecting()	{ return connect_timer.isValid(); }
+		bool IsNodeMode() const	{ return node_mode; }
+		QString GetNodeSummary();
+#if CHIAKI_GUI_ENABLE_NODE
+		/** Bridge stats in node mode (overlay): path, connection, session bytes. */
+		node::NodeStats GetNodeStats() { return node_transport ? node_transport->Stats() : node::NodeStats(); }
+#endif
 
 		void Start();
 		void Stop();

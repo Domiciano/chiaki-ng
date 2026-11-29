@@ -14,6 +14,9 @@
 #endif
 #if CHIAKI_GUI_ENABLE_STEAM_SHORTCUT
 #include "steamtools.h"
+#if CHIAKI_GUI_ENABLE_NODE
+#include "nodetransport.h"
+#endif
 #endif
 
 #ifdef CHIAKI_HAVE_WEBENGINE
@@ -309,6 +312,20 @@ QmlBackend::QmlBackend(Settings *settings, QmlMainWindow *window)
     connect(worker, &PsnConnectionWorker::resultReady, this, &QmlBackend::checkPsnConnection);
     connect(&psn_hosts_watcher, &QFutureWatcher<void>::finished, [this]{ this->updating_psn_hosts = false; });
     psn_connection_thread.start();
+
+    // Consoles of the node (TS-18), refreshed every 10 s.
+    node_hosts_timer = new QTimer(this);
+    node_hosts_timer->setInterval(10000);
+    connect(node_hosts_timer, &QTimer::timeout, this, &QmlBackend::refreshNodeHosts);
+    connect(settings_qml, &QmlSettings::nodeAddressChanged, this, [this]() {
+        node_hosts.clear();
+        emit hostsChanged();
+        refreshNodeHosts();
+    });
+#if CHIAKI_GUI_ENABLE_NODE
+    node_hosts_timer->start();
+    QTimer::singleShot(0, this, &QmlBackend::refreshNodeHosts);
+#endif
 
     setConnectState(PsnConnectState::NotStarted);
     connect(settings_qml, &QmlSettings::audioVolumeChanged, this, &QmlBackend::updateAudioVolume);
@@ -855,6 +872,22 @@ QVariantList QmlBackend::hosts() const
         }
         out.append(m);
     }
+    for (const auto &host : node_hosts) {
+        QVariantMap m;
+        m["discovered"] = false;
+        m["manual"] = false;
+        m["node"] = true;
+        m["name"] = host.nickname;
+        m["duid"] = "";
+        m["address"] = "";
+        m["consoleAddress"] = host.address;
+        m["ps5"] = host.ps5;
+        m["mac"] = host.id;
+        m["state"] = host.state;
+        m["registered"] = host.registered;
+        m["display"] = host.registered; // consoles are registered on the node (web app)
+        out.append(m);
+    }
     if(registered_discovered_ps4s >= settings->GetPS4RegisteredHostsRegistered())
         discovered_nicknames.append(QString("Main PS4 Console"));
     for (const auto &host : psn_hosts) {
@@ -883,7 +916,7 @@ QVariantList QmlBackend::hosts() const
         m["ps5"] = host.IsPS5();
         out.append(m);
     }
-    return out;
+    return ApplyConnectionModes(out);
 }
 
 bool QmlBackend::autoConnect() const
@@ -1537,6 +1570,12 @@ void QmlBackend::connectToHost(int index, QString nickname)
     if (!server.valid)
         return;
 
+    if (server.node && !server.registered) {
+        qCWarning(chiakiGui) << "Console not registered on the node; register it from the web app";
+        window->setWindowAdjustable(true);
+        return;
+    }
+
     if (!server.registered) {
         regist_dialog_server = server;
         emit registDialogRequested(server.GetHostAddr(), server.IsPS5(), server.duid);
@@ -1590,6 +1629,52 @@ void QmlBackend::connectToHost(int index, QString nickname)
     emit windowTypeUpdated(settings->GetWindowType());
 
     resume_session = false;
+#if CHIAKI_GUI_ENABLE_NODE
+    if(server.node)
+    {
+        // Tailscale mode (FS-16): the stream comes from the bridge on the home PC.
+        StreamSessionConnectInfo info(
+                settings,
+                server.node_ps5 ? CHIAKI_TARGET_PS5_1 : CHIAKI_TARGET_PS4_10,
+                server.node_nickname,
+                server.node_nickname,
+                QByteArray(),
+                QByteArray(),
+                QString(),
+                QString(),
+                false,
+                fullscreen,
+                zoom,
+                stretch);
+        info.node_address = settings->GetNodeAddress();
+        info.node_host_id = server.node_id;
+        if(server.node_state == "standby")
+        {
+            // The node wakes the console; start once it reports it ready (up to 30 s).
+            QString address = info.node_address, id = info.node_host_id;
+            (void)QtConcurrent::run([this, info, address, id]() {
+                std::string err;
+                node::WakeHost(address.toStdString(), id.toStdString(), &err);
+                for(int i = 0; i < 15; i++)
+                {
+                    QThread::msleep(2000);
+                    std::vector<node::NodeHost> hosts;
+                    if(!node::ListHosts(address.toStdString(), &hosts, &err, 3000))
+                        continue;
+                    bool ready = false;
+                    for(const auto &h : hosts)
+                        ready |= h.id == id.toStdString() && h.state == "ready";
+                    if(ready)
+                        break;
+                }
+                QMetaObject::invokeMethod(this, [this, info]() { createSession(info); }, Qt::QueuedConnection);
+            });
+            return;
+        }
+        createSession(info);
+        return;
+    }
+#endif
     if(server.duid.isEmpty())
     {
         QString host = server.GetHostAddr();
@@ -1741,6 +1826,174 @@ void QmlBackend::stopAutoConnect()
     emit autoConnectChanged();
 }
 
+QVariantList QmlBackend::ApplyConnectionModes(QVariantList out) const
+{
+    // FS-17: one entry per console, from the source its connection mode asks for.
+    // LAN = discovered or manual, Tailscale = the node, Internet = PSN. Automatico: LAN, else
+    // the node, else PSN. If the chosen source is not there now, the console still shows up,
+    // marked unavailable, so its mode can be changed back.
+    auto source = [](const QVariantMap &m) {
+        if(m.value("node").toBool())
+            return QStringLiteral("node");
+        if(m.value("discovered").toBool() || m.value("manual").toBool() || m.value("duid").toString().isEmpty())
+            return QStringLiteral("lan");
+        return QStringLiteral("psn");
+    };
+    QSet<QString> lan_names, node_names;
+    for(const auto &v : out)
+    {
+        QVariantMap m = v.toMap();
+        if(!m.value("display").toBool())
+            continue;
+        QString src = source(m);
+        if(src == "lan")
+            lan_names.insert(m.value("name").toString());
+        else if(src == "node")
+            node_names.insert(m.value("name").toString());
+    }
+    QSet<QString> shown, candidates;
+    QList<int> displayable;
+    for(int i = 0; i < out.size(); i++)
+    {
+        QVariantMap m = out.at(i).toMap();
+        QString name = m.value("name").toString();
+        QString src = source(m);
+        QString mode = settings->GetConnectionMode(name);
+        m["source"] = src;
+        m["connection"] = mode;
+        m["unavailable"] = false;
+        bool show = m.value("display").toBool();
+        if(show)
+            displayable.append(i);
+        if(show && !name.isEmpty())
+        {
+            candidates.insert(name);
+            if(mode == "lan")
+                show = src == "lan";
+            else if(mode == "tailscale")
+                show = src == "node";
+            else if(mode == "internet")
+                show = src == "psn";
+            else if(src == "node")
+                show = !lan_names.contains(name);
+            else if(src == "psn")
+                show = !lan_names.contains(name) && !node_names.contains(name);
+        }
+        m["display"] = show;
+        if(show)
+            shown.insert(name);
+        out[i] = m;
+    }
+    for(int i : displayable)
+    {
+        QVariantMap m = out.at(i).toMap();
+        QString name = m.value("name").toString();
+        if(!candidates.contains(name) || shown.contains(name))
+            continue;
+        // First entry of a console whose mode has no source right now
+        m["display"] = true;
+        m["unavailable"] = true;
+        shown.insert(name);
+        out[i] = m;
+    }
+    return out;
+}
+
+void QmlBackend::cycleConnectionMode(int index, int step)
+{
+    QVariantList list = hosts();
+    if(index < 0 || index >= list.size())
+        return;
+    QString name = list.at(index).toMap().value("name").toString();
+    if(name.isEmpty())
+        return;
+    static const QStringList modes = {"auto", "lan", "tailscale", "internet"};
+    int i = modes.indexOf(settings->GetConnectionMode(name));
+    if(i < 0)
+        i = 0;
+    i = (i + (step < 0 ? modes.size() - 1 : 1)) % modes.size();
+    settings->SetConnectionMode(name, modes.at(i));
+    emit hostsChanged();
+}
+
+void QmlBackend::refreshNodeHosts()
+{
+#if CHIAKI_GUI_ENABLE_NODE
+    QString address = settings->GetNodeAddress();
+    if(address.isEmpty())
+    {
+        if(!node_hosts.isEmpty())
+        {
+            node_hosts.clear();
+            emit hostsChanged();
+        }
+        return;
+    }
+    if(updating_node_hosts || session)
+        return;
+    updating_node_hosts = true;
+    (void)QtConcurrent::run([this, address]() {
+        std::vector<node::NodeHost> hosts;
+        std::string err;
+        bool ok = node::ListHosts(address.toStdString(), &hosts, &err, 4000);
+        QList<NodeHostEntry> entries;
+        for(const auto &h : hosts)
+        {
+            NodeHostEntry e;
+            e.id = QString::fromStdString(h.id);
+            e.nickname = QString::fromStdString(h.nickname);
+            e.address = QString::fromStdString(h.address);
+            e.state = QString::fromStdString(h.state);
+            e.registered = h.registered;
+            e.ps5 = h.ps5;
+            entries.append(e);
+        }
+        QString error = QString::fromStdString(err);
+        QMetaObject::invokeMethod(this, [this, ok, entries, error]() {
+            updating_node_hosts = false;
+            if(!ok)
+                qCInfo(chiakiGui) << "Node not reachable:" << error;
+            // Unreachable: no node consoles, and Automatico falls back to PSN.
+            node_hosts = ok ? entries : QList<NodeHostEntry>();
+            emit hostsChanged();
+        }, Qt::QueuedConnection);
+    });
+#endif
+}
+
+void QmlBackend::testNode(const QString &address, const QJSValue &callback)
+{
+#if CHIAKI_GUI_ENABLE_NODE
+    node_test_callback = callback;
+    (void)QtConcurrent::run([this, address]() {
+        std::vector<node::NodeHost> hosts;
+        std::string err;
+        bool ok = node::ListHosts(address.toStdString(), &hosts, &err, 5000);
+        QString text;
+        if(ok)
+        {
+            QStringList names;
+            for(const auto &h : hosts)
+                names.append(QString::fromStdString(h.nickname) + " (" + QString::fromStdString(h.state) + ")");
+            text = names.isEmpty() ? tr("Connected. The node has no consoles yet.") : tr("Connected. Consoles: %1").arg(names.join(", "));
+        }
+        else
+            text = QString::fromStdString(err);
+        QMetaObject::invokeMethod(this, [this, ok, text]() {
+            QJSValue cb = node_test_callback;
+            node_test_callback = QJSValue();
+            if(cb.isCallable())
+                cb.call({QJSValue(ok), QJSValue(text)});
+        }, Qt::QueuedConnection);
+    });
+#else
+    QJSValue cb = callback;
+    (void)address;
+    if(cb.isCallable())
+        cb.call({QJSValue(false), QJSValue(tr("This build has no node support (CHIAKI_GUI_ENABLE_NODE)."))});
+#endif
+}
+
 QmlBackend::DisplayServer QmlBackend::displayServerAt(int index) const
 {
     if (index < 0)
@@ -1791,6 +2044,21 @@ QmlBackend::DisplayServer QmlBackend::displayServerAt(int index) const
         return server;
     }
     index -= manual.size();
+    if (index < node_hosts.size())
+    {
+        const auto &h = node_hosts.at(index);
+        DisplayServer server;
+        server.valid = true;
+        server.discovered = false;
+        server.node = true;
+        server.node_id = h.id;
+        server.node_nickname = h.nickname;
+        server.node_state = h.state;
+        server.node_ps5 = h.ps5;
+        server.registered = h.registered;
+        return server;
+    }
+    index -= node_hosts.size();
     if (index < psn_hosts.count())
     {
         DisplayServer server;

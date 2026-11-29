@@ -404,6 +404,9 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 	player_index = 0;
 	memset(led_color, 0, sizeof(led_color));
 	packet_loss_max = connect_info.packet_loss_max;
+#if CHIAKI_GUI_ENABLE_NODE
+	node_mode = !connect_info.node_address.isEmpty();
+#endif
 	ChiakiErrorCode err;
 #if CHIAKI_LIB_ENABLE_PI_DECODER
 	if(connect_info.decoder == Decoder::Pi)
@@ -420,7 +423,8 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 		chiaki_log_sniffer_init(&sniffer, CHIAKI_LOG_ALL, GetChiakiLog());
 		err = chiaki_ffmpeg_decoder_init(ffmpeg_decoder,
 				chiaki_log_sniffer_get_log(&sniffer),
-				chiaki_target_is_ps5(connect_info.target) ? connect_info.video_profile.codec : CHIAKI_CODEC_H264,
+				// The node sends H.264, what browsers decode (TS-18 risks: HEVC is T-607)
+				(chiaki_target_is_ps5(connect_info.target) && !node_mode) ? connect_info.video_profile.codec : CHIAKI_CODEC_H264,
 				connect_info.video_profile.max_fps,
 				connect_info.hw_decoder.isEmpty() ? NULL : connect_info.hw_decoder.toUtf8().constData(),
 				connect_info.hw_device_ctx, FfmpegFrameCb, this);
@@ -464,7 +468,8 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 	mouse_touch_enabled = connect_info.mouse_touch_enabled;
 	keyboard_controller_enabled = connect_info.keyboard_controller_enabled;
 	host = connect_info.host;
-	QByteArray host_str = connect_info.host.toUtf8();
+	// Node mode never starts the ChiakiSession: it is only set up for its sinks, with an address that resolves at once.
+	QByteArray host_str = node_mode ? QByteArray("127.0.0.1") : connect_info.host.toUtf8();
 
 	ChiakiConnectInfo chiaki_connect_info = {};
 	chiaki_connect_info.ps5 = chiaki_target_is_ps5(connect_info.target);
@@ -490,7 +495,7 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 		chiaki_connect_info.video_profile.codec = CHIAKI_CODEC_H264;
 	}
 #endif
-	if(connect_info.duid.isEmpty())
+	if(connect_info.duid.isEmpty() && !node_mode)
 	{
 		if(connect_info.regist_key.size() != sizeof(chiaki_connect_info.regist_key))
 			throw ChiakiException("RegistKey invalid");
@@ -536,7 +541,7 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 	});
 	// If duid isn't empty connect with psn
 	chiaki_connect_info.holepunch_session = NULL;
-	if(!connect_info.duid.isEmpty())
+	if(!connect_info.duid.isEmpty() && !node_mode)
 	{
 		err = InitiatePsnConnection(connect_info.psn_token);
 		if (err != CHIAKI_ERR_SUCCESS)
@@ -588,6 +593,23 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 #endif
 
 	chiaki_session_set_event_cb(&session, EventCb, this);
+#if CHIAKI_GUI_ENABLE_NODE
+	if(node_mode)
+	{
+		// The node transport calls the same sinks the ChiakiSession would (TS-18 §1).
+		node::Sinks sinks;
+		sinks.event_cb = session.event_cb;
+		sinks.event_cb_user = session.event_cb_user;
+		sinks.video_cb = session.video_sample_cb;
+		sinks.video_cb_user = session.video_sample_cb_user;
+		sinks.audio = session.audio_sink;
+		if(connect_info.enable_dualsense)
+			sinks.haptics = session.haptics_sink;
+		node_transport = std::make_unique<node::NodeTransport>(GetChiakiLog(), connect_info.node_address.toStdString(),
+			connect_info.node_host_id.toStdString(), sinks);
+		CHIAKI_LOGI(GetChiakiLog(), "Node mode: %s via %s", connect_info.node_host_id.toUtf8().constData(), connect_info.node_address.toUtf8().constData());
+	}
+#endif
 
 #if CHIAKI_GUI_ENABLE_SDL_GAMECONTROLLER
 	connect(ControllerManager::GetInstance(), &ControllerManager::AvailableControllersUpdated, this, &StreamSession::UpdateGamepads);
@@ -736,6 +758,10 @@ StreamSession::~StreamSession()
 	// This prevents crashes from log callbacks during shutdown
 	log.PrepareShutdown();
 
+#if CHIAKI_GUI_ENABLE_NODE
+	node_transport.reset();
+#endif
+
 	if(session_started)
 	{
 		// Quitting the app while streaming (Cmd-Q, for one) deletes the session without Stop()
@@ -822,6 +848,15 @@ void StreamSession::Start()
 {
 	if(!connect_timer.isValid())
 		connect_timer.start();
+#if CHIAKI_GUI_ENABLE_NODE
+	if(node_transport)
+	{
+		std::string error;
+		if(!node_transport->Start(&error))
+			throw ChiakiException(QString::fromStdString(error));
+		return;
+	}
+#endif
 	ChiakiErrorCode err = chiaki_session_start(&session);
 	if(err != CHIAKI_ERR_SUCCESS)
 	{
@@ -833,11 +868,25 @@ void StreamSession::Start()
 void StreamSession::Stop()
 {
 	mic_active.storeRelaxed(false);
+#if CHIAKI_GUI_ENABLE_NODE
+	if(node_transport)
+	{
+		node_transport->Stop(false);
+		return;
+	}
+#endif
 	chiaki_session_stop(&session);
 }
 
 void StreamSession::GoToBed()
 {
+#if CHIAKI_GUI_ENABLE_NODE
+	if(node_transport)
+	{
+		node_transport->Stop(true); // the node puts the console to rest
+		return;
+	}
+#endif
 	chiaki_session_goto_bed(&session);
 }
 
@@ -845,6 +894,11 @@ void StreamSession::ToggleMute()
 {
 	if(!allow_unmute)
 		return;
+	if(node_mode)
+	{
+		CHIAKI_LOGI(GetChiakiLog(), "The microphone is not available through the node yet");
+		return;
+	}
 	if(!mic_connected)
 	{
 #ifdef Q_OS_MACOS
@@ -890,11 +944,25 @@ void StreamSession::ToggleMute()
 void StreamSession::SetLoginPIN(const QString &pin)
 {
 	QByteArray data = pin.toUtf8();
+#if CHIAKI_GUI_ENABLE_NODE
+	if(node_transport)
+	{
+		node_transport->SetLoginPin(data.toStdString());
+		return;
+	}
+#endif
 	chiaki_session_set_login_pin(&session, (const uint8_t *)data.constData(), data.size());
 }
 
 void StreamSession::GoHome()
 {
+#if CHIAKI_GUI_ENABLE_NODE
+	if(node_transport)
+	{
+		node_transport->GoHome();
+		return;
+	}
+#endif
 	chiaki_session_go_home(&session);
 }
 
@@ -1317,7 +1385,7 @@ void StreamSession::DpadSendFeedbackState()
 			dpad_touch_stop_timer->start(NEW_DPAD_TOUCH_INTERVAL_MS);
 	}
 	chiaki_controller_state_or(&state, &state, &dpad_touch_state);
-	chiaki_session_set_controller_state(&session, &state);
+	SetControllerState(&state);
 }
 
 void StreamSession::SendFeedbackState()
@@ -1373,7 +1441,43 @@ void StreamSession::SendFeedbackState()
 			dpad_touch_stop_timer->start(NEW_DPAD_TOUCH_INTERVAL_MS);
 	}
 	chiaki_controller_state_or(&state, &state, &dpad_touch_state);
-	chiaki_session_set_controller_state(&session, &state);
+	SetControllerState(&state);
+}
+
+QString StreamSession::GetNodeSummary()
+{
+#if CHIAKI_GUI_ENABLE_NODE
+	if(!node_transport)
+		return QString();
+	node::NodeStats s = node_transport->Stats();
+	QString path = QString::fromStdString(s.ts_path);
+	if(path == "direct")
+		path = tr("direct");
+	else if(path.startsWith("derp:"))
+		path = tr("relay %1").arg(path.mid(5));
+	QStringList parts = {tr("Home node (Tailscale)")};
+	if(!path.isEmpty() && path != "unknown")
+		parts.append(path);
+	if(s.rtt_ms >= 0)
+		parts.append(tr("%1 ms").arg(qRound(s.rtt_ms)));
+	if(s.session_bytes)
+		parts.append(tr("%1 MB").arg(s.session_bytes / 1000000.0, 0, 'f', 0));
+	return parts.join(QStringLiteral(" · "));
+#else
+	return QString();
+#endif
+}
+
+void StreamSession::SetControllerState(ChiakiControllerState *state)
+{
+#if CHIAKI_GUI_ENABLE_NODE
+	if(node_transport)
+	{
+		node_transport->SetControllerState(*state);
+		return;
+	}
+#endif
+	chiaki_session_set_controller_state(&session, state);
 }
 
 void StreamSession::InitAudio(unsigned int channels, unsigned int rate)
@@ -2808,15 +2912,27 @@ void StreamSession::CancelPsnConnection(bool stop_thread)
 void StreamSession::TriggerFfmpegFrameAvailable()
 {
 	emit FfmpegFrameAvailable();
-	if(measured_bitrate != session.stream_connection.measured_bitrate)
+	double bitrate = session.stream_connection.measured_bitrate;
+#if CHIAKI_GUI_ENABLE_NODE
+	if(node_transport)
+		bitrate = node_transport->BitrateKbps() / 1000.0; // Mbit/s, like chiaki's (called from the video callback)
+#endif
+	if(measured_bitrate != bitrate)
 	{
-		measured_bitrate = session.stream_connection.measured_bitrate;
+		measured_bitrate = bitrate;
 		emit MeasuredBitrateChanged();
 	}
 }
 
 bool StreamSession::RequestIDR()
 {
+#if CHIAKI_GUI_ENABLE_NODE
+	if(node_transport)
+	{
+		node_transport->RequestIdr();
+		return true;
+	}
+#endif
 	ChiakiErrorCode err = chiaki_session_request_idr(&session);
 	if(err == CHIAKI_ERR_SUCCESS)
 	{

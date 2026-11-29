@@ -40,6 +40,9 @@ Pane {
                  hostsView.incrementCurrentIndex()
         }
     }
+    // FS-17: D-pad left / right changes how the selected console is reached
+    Keys.onLeftPressed: if (hostsView.currentItem) Chiaki.cycleConnectionMode(hostsView.currentIndex, -1)
+    Keys.onRightPressed: if (hostsView.currentItem) Chiaki.cycleConnectionMode(hostsView.currentIndex, 1)
     Keys.onMenuPressed: settingsButton.clicked()
     Keys.onReturnPressed: if (hostsView.currentItem) hostsView.currentItem.connectToHost()
     Keys.onYesPressed: if (hostsView.currentItem) hostsView.currentItem.wakeUpHost()
@@ -214,13 +217,30 @@ Pane {
             onClicked: connectToHost()
 
             function connectToHost() {
+                if(modelData.unavailable) {
+                    root.showConfirmDialog(qsTr("Connection unavailable"),
+                        qsTr("%1 can't be reached with the connection mode \"%2\" right now.").arg(modelData.name).arg(delegate.connectionLabel(modelData.connection)) + "\n\n" +
+                        qsTr("Press left or right on the console to choose another mode."), () => {});
+                    return;
+                }
                 if(modelData.discovered)
                     Chiaki.connectToHost(index, modelData.name);
                 else
                     Chiaki.connectToHost(index);
             }
 
+            function connectionLabel(mode) {
+                switch (mode) {
+                case "lan": return qsTr("LAN");
+                case "tailscale": return qsTr("Tailscale (home node)");
+                case "internet": return qsTr("Internet (PSN)");
+                default: return qsTr("Automatic");
+                }
+            }
+
             function wakeUpHost() {
+                if(modelData.node)
+                    return; // the node wakes it when connecting
                 if(!modelData.discovered && !modelData.duid)
                     Chiaki.wakeUpHost(index);
             }
@@ -266,7 +286,9 @@ Pane {
                             t += qsTr("Address: %1").arg(Chiaki.settings.streamerMode ? "hidden" : modelData.address);
                         if (modelData.mac)
                             t += "\n" + qsTr("ID: %1 (%2)").arg(Chiaki.settings.streamerMode ? "hidden" : modelData.mac).arg(modelData.registered ? qsTr("registered") : qsTr("unregistered"));
-                        if (modelData.duid)
+                        if (modelData.node)
+                            t += "\n" + qsTr("Via home node (Tailscale)");
+                        else if (modelData.duid)
                         {
                             if(modelData.discovered)
                                 t += "\n" + qsTr("Automatic Registration Available");
@@ -286,6 +308,9 @@ Pane {
                             else
                                 t += qsTr("manual");
                         }
+                        t += "\n" + qsTr("Connection: \u25C0 %1 \u25B6").arg(delegate.connectionLabel(modelData.connection));
+                        if (modelData.unavailable)
+                            t += " " + qsTr("(not available now)");
                         return t;
                     }
                 }
@@ -344,7 +369,7 @@ Pane {
                         flat: true
                         padding: 20
                         leftPadding: delegate.highlighted ? 50 : undefined
-                        visible: modelData.registered && !modelData.duid && !modelData.discovered
+                        visible: modelData.registered && !modelData.duid && !modelData.discovered && !modelData.node
                         focusPolicy: Qt.NoFocus
                         onClicked: delegate.wakeUpHost()
                         Material.roundedScale: Material.SmallScale
@@ -369,7 +394,7 @@ Pane {
                         flat: true
                         padding: 20
                         leftPadding: delegate.highlighted ? 50 : undefined
-                        visible: modelData.registered
+                        visible: modelData.registered && !modelData.node
                         focusPolicy: Qt.NoFocus
                         onClicked: delegate.setConsolePin()
                         Material.roundedScale: Material.SmallScale

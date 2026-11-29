@@ -94,6 +94,22 @@ add_executable(chiaki WIN32
 )
 target_include_directories(chiaki PRIVATE include)
 
+if(CHIAKI_ENABLE_NODE)
+	# Node transport (TS-18): the stream from chiaki-web-bridge over WebRTC
+	find_package(Opus REQUIRED)
+	target_sources(chiaki PRIVATE include/nodeprotocol.h include/nodetransport.h src/nodeprotocol.cpp src/nodetransport.cpp)
+	target_include_directories(chiaki PRIVATE ${Opus_INCLUDE_DIRS})
+	target_link_libraries(chiaki LibDataChannel::LibDataChannel PkgConfig::NODE_JSONC ${Opus_LIBRARIES})
+	target_compile_definitions(chiaki PRIVATE CHIAKI_GUI_ENABLE_NODE=1)
+	if(CHIAKI_ENABLE_TESTS)
+		add_executable(chiaki-node-tests tests/nodetests.cpp src/nodeprotocol.cpp)
+		target_include_directories(chiaki-node-tests PRIVATE include)
+		target_link_libraries(chiaki-node-tests chiaki-lib)
+		enable_testing()
+		add_test(NAME node COMMAND chiaki-node-tests)
+	endif()
+endif()
+
 add_library(placebo-libav-impl src/libav_impl.c)
 target_link_libraries(placebo-libav-impl PkgConfig::LIBPLACEBO FFMPEG::avcodec FFMPEG::avutil FFMPEG::avformat)
 target_link_libraries(chiaki PkgConfig::LIBPLACEBO placebo-libav-impl)

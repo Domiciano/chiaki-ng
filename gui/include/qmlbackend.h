@@ -188,6 +188,11 @@ public:
     Q_INVOKABLE void unhideHost(const QString &mac_string);
     Q_INVOKABLE bool registerHost(const QString &host, const QString &psn_id, const QString &pin, const QString &cpin, bool broadcast, int target, const QJSValue &callback);
     Q_INVOKABLE void connectToHost(int index, QString nickname = QString());
+    // FS-17: Automatico / LAN / Tailscale / Internet for the console at `index`; step +1 or -1.
+    Q_INVOKABLE void cycleConnectionMode(int index, int step);
+    // TS-18: asks the node for its consoles; callback(ok, text).
+    Q_INVOKABLE void testNode(const QString &address, const QJSValue &callback);
+    Q_INVOKABLE void refreshNodeHosts();
     Q_INVOKABLE void stopSession(bool sleep);
     Q_INVOKABLE void sessionGoHome();
     Q_INVOKABLE void enterPin(const QString &pin);
@@ -263,12 +268,20 @@ private:
         RegisteredHost registered_host;
         bool registered;
 
+        // Node mode (TS-18): a console of the home PC's bridge
+        bool node = false;
+        QString node_id;
+        QString node_nickname;
+        QString node_state;
+        bool node_ps5 = true;
+
         QString GetHostAddr() const { return discovered ? discovery_host.host_addr : manual_host.GetHost(); }
         bool IsPS5() const { return discovered ? discovery_host.ps5 :
             (registered ? chiaki_target_is_ps5(registered_host.GetTarget()) : true); }
     };
 
     DisplayServer displayServerAt(int index) const;
+    QVariantList ApplyConnectionModes(QVariantList hosts) const;
     bool sendWakeup(const DisplayServer &server);
     bool sendWakeup(const QString &host, const QByteArray &regist_key, bool ps5);
     void updateControllers();
@@ -337,6 +350,15 @@ private:
     bool wakeup_start = false;
     QMap<QString, PsnHost> psn_hosts = {};
     QMap<QString, PsnHost> psn_nickname_hosts = {};
+    struct NodeHostEntry {
+        QString id, nickname, address, state;
+        bool registered = false;
+        bool ps5 = true;
+    };
+    QList<NodeHostEntry> node_hosts;
+    QTimer *node_hosts_timer = {};
+    bool updating_node_hosts = false;
+    QJSValue node_test_callback; // only touched on the main thread
 #ifdef CHIAKI_HAVE_WEBENGINE
     SecUaRequestInterceptor * request_interceptor = {};
 #endif

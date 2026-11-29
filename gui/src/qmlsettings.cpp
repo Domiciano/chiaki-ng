@@ -798,6 +798,26 @@ void QmlSettings::setPsnAccountId(const QString &account_id)
     emit psnAccountIdChanged();
 }
 
+QString QmlSettings::nodeAddress() const
+{
+    return settings->GetNodeAddress();
+}
+
+void QmlSettings::setNodeAddress(const QString &address)
+{
+    settings->SetNodeAddress(address);
+    emit nodeAddressChanged();
+}
+
+bool QmlSettings::nodeAvailable() const
+{
+#if CHIAKI_GUI_ENABLE_NODE
+    return true;
+#else
+    return false;
+#endif
+}
+
 bool QmlSettings::mouseTouchEnabled() const
 {
     return settings->GetMouseTouchEnabled();

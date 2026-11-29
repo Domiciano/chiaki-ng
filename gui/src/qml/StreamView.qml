@@ -786,7 +786,8 @@ Item {
                     if (!Chiaki.session)
                         return "";
                     if (Chiaki.session.connected)
-                        return qsTr("Connected to <b>%1</b>").arg(Chiaki.settings.streamerMode ? "hidden" : Chiaki.session.host);
+                        return qsTr("Connected to <b>%1</b>").arg(Chiaki.settings.streamerMode ? "hidden" : Chiaki.session.host)
+                            + (Chiaki.session.nodeSummary ? "<br/>" + Chiaki.session.nodeSummary : "");
                     return qsTr("Connecting to <b>%1</b>").arg(Chiaki.settings.streamerMode ? "hidden" : Chiaki.session.host);
                 }
 

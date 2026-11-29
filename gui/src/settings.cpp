@@ -1093,6 +1093,40 @@ void Settings::SetPsnAccountId(QString account_id)
 	settings.setValue("settings/psn_account_id", account_id);
 }
 
+QString Settings::GetNodeAddress() const
+{
+	return settings.value("node/address").toString();
+}
+
+void Settings::SetNodeAddress(QString address)
+{
+	settings.setValue("node/address", address.trimmed());
+}
+
+static QString ConnectionModeKey(const QString &console)
+{
+	// QSettings keys cannot hold a slash or a backslash
+	QString key = console;
+	key.replace('/', '_').replace('\\', '_');
+	return "node/connection/" + key;
+}
+
+QString Settings::GetConnectionMode(const QString &console) const
+{
+	QString mode = settings.value(ConnectionModeKey(console), "auto").toString();
+	if(mode != "lan" && mode != "tailscale" && mode != "internet")
+		mode = "auto";
+	return mode;
+}
+
+void Settings::SetConnectionMode(const QString &console, const QString &mode)
+{
+	if(mode == "auto")
+		settings.remove(ConnectionModeKey(console));
+	else
+		settings.setValue(ConnectionModeKey(console), mode);
+}
+
 ChiakiConnectVideoProfile Settings::GetVideoProfileLocalPS4()
 {
 	ChiakiConnectVideoProfile profile = {};

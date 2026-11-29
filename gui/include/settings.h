@@ -481,6 +481,13 @@ class Settings : public QObject
 		QString GetPsnAccountId() const;
 		void SetPsnAccountId(QString account_id);
 
+		// Node mode (TS-18): the home PC running chiaki-web-bridge, e.g. https://pc.tailnet.ts.net
+		QString GetNodeAddress() const;
+		void SetNodeAddress(QString address);
+		// Per console (by nickname): auto | lan | tailscale | internet (FS-17)
+		QString GetConnectionMode(const QString &console) const;
+		void SetConnectionMode(const QString &console, const QString &mode);
+
 		QString GetTimeFormat() const     { return time_format; }
 		void ClearKeyMapping();
 

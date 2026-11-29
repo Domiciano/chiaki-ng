@@ -2964,7 +2964,7 @@ DialogView {
                             stepSize: 1
                             value: Chiaki.settings.portGuessSocketCount
                             onMoved: Chiaki.settings.portGuessSocketCount = value
-                            lastInFocusChain: true
+                            lastInFocusChain: !Chiaki.settings.nodeAvailable
 
                             Label {
                                 anchors {
@@ -2980,6 +2980,49 @@ DialogView {
                             Layout.alignment: Qt.AlignRight
                             text: qsTr("(250)")
                             Layout.leftMargin: 100
+                        }
+
+                        // Home node (TS-18): the PC next to the console running chiaki-web-bridge,
+                        // reached over Tailscale. Its consoles show up with the "Tailscale" mode.
+                        Label {
+                            Layout.alignment: Qt.AlignRight
+                            text: qsTr("Home Node (Tailscale):")
+                            visible: Chiaki.settings.nodeAvailable
+                        }
+
+                        C.TextField {
+                            id: nodeAddressField
+                            Layout.preferredWidth: 400
+                            visible: Chiaki.settings.nodeAvailable
+                            text: Chiaki.settings.nodeAddress
+                            placeholderText: "https://pc.tailnet.ts.net"
+                            onEditingFinished: Chiaki.settings.nodeAddress = text
+                        }
+
+                        C.Button {
+                            id: nodeTestButton
+                            text: qsTr("Test")
+                            visible: Chiaki.settings.nodeAvailable
+                            lastInFocusChain: Chiaki.settings.nodeAvailable
+                            Material.roundedScale: Material.SmallScale
+                            onClicked: {
+                                Chiaki.settings.nodeAddress = nodeAddressField.text;
+                                nodeTestResult.text = qsTr("Connecting...");
+                                Chiaki.testNode(nodeAddressField.text, (ok, text) => {
+                                    nodeTestResult.text = text;
+                                    nodeTestResult.color = ok ? Material.color(Material.Green) : Material.color(Material.Red);
+                                });
+                            }
+                        }
+
+                        Label {
+                            id: nodeTestResult
+                            Layout.columnSpan: 3
+                            Layout.alignment: Qt.AlignHCenter
+                            Layout.maximumWidth: 900
+                            wrapMode: Text.Wrap
+                            visible: Chiaki.settings.nodeAvailable
+                            text: qsTr("The PC at home running chiaki-web-bridge. Choose \"Tailscale\" with left / right on a console to play through it.")
                         }
                     }
                 }
