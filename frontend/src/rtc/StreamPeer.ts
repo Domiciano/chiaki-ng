@@ -4,7 +4,7 @@
 import type { SignalClient } from '../signal/SignalClient';
 import type { ControlIn, ControlOut, LatencyMode } from '../types/protocol';
 import { unlockIceInterfaces } from './iceUnlock';
-import { AUDIO_DC_OPT_IN, DcAudioPlayer } from './DcAudioPlayer';
+import type { DcAudioPlayer } from './DcAudioPlayer';
 
 export interface ClientStats {
   fps: number | null;
@@ -65,7 +65,7 @@ export class StreamPeer {
   private prevAt = 0;
   /** The session's priority (TS-13), known from the offer. */
   latencyMode: LatencyMode = 'balanced';
-  /** Audio played like chiaki, when the browser can (WebCodecs Opus + AudioWorklet). */
+  /** Own audio queue; unused while the audio stays on the WebRTC track (see ondatachannel). */
   audioPlayer: DcAudioPlayer | null = null;
 
   constructor(private signal: SignalClient, private ev: StreamPeerEvents) {
@@ -107,22 +107,8 @@ export class StreamPeer {
         ch.onopen = () => this.ev.onInputOpen();
         if (ch.readyState === 'open') this.ev.onInputOpen();
       } else if (ch.label === 'audio') {
-        // Ask the bridge for audio over this channel once our player is ready; until then (and
-        // in browsers without WebCodecs) the audio keeps coming on the WebRTC track.
-        ch.binaryType = 'arraybuffer';
-        void DcAudioPlayer.create(this.latencyMode).then((player) => {
-          if (!player) return;
-          if (this.pc !== pc) {
-            player.close();
-            return;
-          }
-          this.audioPlayer = player;
-          ch.onmessage = (m) => player.push(m.data as ArrayBuffer);
-          const optIn = () => ch.send(new Uint8Array([AUDIO_DC_OPT_IN]));
-          if (ch.readyState === 'open') optIn();
-          else ch.onopen = optIn;
-          this.ev.onAudioPlayer?.(player);
-        });
+        // The own audio queue (DcAudioPlayer) is off: its backlog drops made the sound choppy.
+        // Audio stays on the WebRTC track with the browser's own jitter buffer, as before T-38.
       } else if (ch.label === 'control') {
         this.control = ch;
         ch.onmessage = (m) => {
