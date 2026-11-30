@@ -52,13 +52,15 @@ export interface StreamPeerEvents {
   onConnectionState: (s: RTCPeerConnectionState) => void;
   /** The audio switched to our own queue; it may need a user gesture to start (iOS). */
   onAudioPlayer?: (player: DcAudioPlayer) => void;
+  /** "Fluidez" margin chosen for this console, ms (default SMOOTH_JITTER_TARGET_MS). */
+  smoothMarginMs?: number;
 }
 
 /** "Fluidez" margin on top of the browser's adaptive buffer, ms (TS-13 §6). */
 export const SMOOTH_JITTER_TARGET_MS = 60;
 
-export function jitterTargetMs(mode: LatencyMode): number {
-  return mode === 'smooth' ? SMOOTH_JITTER_TARGET_MS : 0;
+export function jitterTargetMs(mode: LatencyMode, margin = SMOOTH_JITTER_TARGET_MS): number {
+  return mode === 'smooth' ? margin : 0;
 }
 
 type ReceiverWithHints = RTCRtpReceiver & { jitterBufferTarget?: number | null; playoutDelayHint?: number };
@@ -101,7 +103,7 @@ export class StreamPeer {
       const r = e.receiver as ReceiverWithHints;
       // "Latencia mínima" and "Equilibrado": no extra margin (TS-03, TS-13). "Fluidez": the same margin on
       // video and audio, so a retransmission and Wi-Fi jitter fit in it and both stay in step (TS-13 §6).
-      const ms = jitterTargetMs(this.latencyMode);
+      const ms = jitterTargetMs(this.latencyMode, this.ev.smoothMarginMs);
       if ('jitterBufferTarget' in r) r.jitterBufferTarget = ms;
       if ('playoutDelayHint' in r) r.playoutDelayHint = ms / 1000;
       this.jitterTargetApplied = 'jitterBufferTarget' in r || 'playoutDelayHint' in r;

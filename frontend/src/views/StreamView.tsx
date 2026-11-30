@@ -3,10 +3,11 @@
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import StatsOverlay, { describeConnection } from '../components/StatsOverlay';
+import { describeConnection, LiveStats } from '../components/StatsOverlay';
 import { ExitDialog, KeyboardDialog, PinDialog } from '../components/Dialogs';
 import { GamepadPoller, type PadInfo } from '../input/GamepadPoller';
-import { jitterTargetMs, StreamPeer, type ClientStats } from '../rtc/StreamPeer';
+import { jitterTargetMs, StreamPeer } from '../rtc/StreamPeer';
+import { HitchMeter } from '../rtc/hitchMeter';
 import { unlockIceInterfaces } from '../rtc/iceUnlock';
 import { useSignal } from '../signal/context';
 import { Icon, type IconName } from '../components/Icons';
@@ -127,14 +128,21 @@ export default function StreamView() {
 
   const [phase, setPhase] = useState<Phase>('starting');
   const [endText, setEndText] = useState<string | null>(null);
-  const [showStats, setShowStats] = useState(() => loadPrefs().showStatsOnStart);
-  const [bridgeStats, setBridgeStats] = useState<BridgeStats | null>(null);
-  const [clientStats, setClientStats] = useState<ClientStats | null>(null);
+  const [showStats, setShowStats] = useState(() => loadPrefs(localStorage, hostId).showStatsOnStart);
+  const [statKeys] = useState(() => loadPrefs(localStorage, hostId).stats);
+  // Hidden stats cost nothing per second: the bridge's numbers wait in a ref, and only the relay
+  // warning (a boolean) can re-render the view. A re-render and getStats() every second were a
+  // candidate for the once-a-second hitch on phones.
+  const bridgeRef = useRef<BridgeStats | null>(null);
+  const showStatsRef = useRef(showStats);
+  showStatsRef.current = showStats;
+  const hitchRef = useRef<HitchMeter | null>(null);
+  const [relay, setRelay] = useState(false);
   const [pinRequest, setPinRequest] = useState<{ incorrect: boolean } | null>(null);
   const [keyboard, setKeyboard] = useState<string | null>(null);
   const [exitOpen, setExitOpen] = useState(false);
   const [pad, setPad] = useState<PadInfo | null>(null);
-  const [inputMode, setInputMode] = useState<InputMode>(() => loadPrefs().inputMode);
+  const [inputMode, setInputMode] = useState<InputMode>(() => loadPrefs(localStorage, hostId).inputMode);
   const [needsTap, setNeedsTap] = useState(false); // only when the browser blocks audio autoplay
   const [fsHelpOpen, setFsHelpOpen] = useState(false);
   // End of session: wait for the bridge's `session.ended` (with the data used), then ask
@@ -168,7 +176,7 @@ export default function StreamView() {
   const toggleInputMode = () => {
     const next = nextInputMode(inputMode);
     setInputMode(next);
-    savePrefs({ ...loadPrefs(), inputMode: next });
+    savePrefs({ ...loadPrefs(localStorage, hostId), inputMode: next }, localStorage, hostId);
     pollerRef.current?.setMode(next);
   };
 
@@ -184,7 +192,8 @@ export default function StreamView() {
     const onControl = (m: ControlIn) => {
       switch (m.type) {
         case 'stats':
-          setBridgeStats(m);
+          bridgeRef.current = m;
+          setRelay(describeConnection(m).relay);
           break;
         case 'rumble':
           pollerRef.current?.rumble(m.left, m.right, m.source);
@@ -209,14 +218,15 @@ export default function StreamView() {
         }
       },
       onControl,
+      smoothMarginMs: loadPrefs(localStorage, hostId).smoothMarginMs,
       onInputOpen: () => {
         if (pollerRef.current) return;
         const poller = new GamepadPoller({
           send: (b) => peer.sendInput(b),
-          deadzone: loadPrefs().deadzone,
+          deadzone: loadPrefs(localStorage, hostId).deadzone,
           onPadChange: setPad,
-          mode: loadPrefs().inputMode,
-          vibration: loadPrefs().vibration,
+          mode: loadPrefs(localStorage, hostId).inputMode,
+          vibration: loadPrefs(localStorage, hostId).vibration,
           onCombo: (a) => (a === 'toggleStats' ? setShowStats((v) => !v) : setExitOpen(true)),
         });
         pollerRef.current = poller;
@@ -281,13 +291,9 @@ export default function StreamView() {
     };
     let timeout = setTimeout(onTimeout, WEBRTC_TIMEOUT_MS);
 
-    const statsTimer = setInterval(() => {
-      void peer.stats().then((s) => s && setClientStats(s));
-    }, 1000);
 
     return () => {
       clearTimeout(timeout);
-      clearInterval(statsTimer);
       offs.forEach((o) => o());
       pollerRef.current?.stop();
       pollerRef.current = null;
@@ -339,7 +345,18 @@ export default function StreamView() {
     (videoRef.current as WebkitVideo | null)?.webkitEnterFullscreen?.();
   };
 
-  const path = describeConnection(bridgeStats);
+  // Hitch meter (frames painted late), always on: it is one callback per frame, no re-render.
+  useEffect(() => {
+    if (phase !== 'streaming' || !videoRef.current) return;
+    const m = new HitchMeter(videoRef.current, () => ((bridgeRef.current?.fps ?? 60) >= 45 ? 60 : 30));
+    if (!m.start()) return;
+    hitchRef.current = m;
+    return () => {
+      m.stop();
+      hitchRef.current = null;
+    };
+  }, [phase]);
+
   const over = phase === 'ended' || phase === 'failed';
 
   // FS-04 R6: open the toolbar and fold it again after TOOLBAR_IDLE_MS without activity.
@@ -361,7 +378,7 @@ export default function StreamView() {
     if (toolsOpen && phase === 'streaming' && (e.type === 'pointerdown' || e.pointerType === 'mouse')) openTools();
   };
   const folded = !toolsOpen && phase === 'streaming';
-  const toolsWarn = (path.relay && !over) || (inputMode === 'gamepad' && !pad);
+  const toolsWarn = (relay && !over) || (inputMode === 'gamepad' && !pad);
 
   return (
     <div className={`stream${inputMode === 'touch' ? ' touch-mode' : ''}`} ref={rootRef} onPointerDown={onActivity} onPointerMove={onActivity}>
@@ -369,7 +386,18 @@ export default function StreamView() {
         <video ref={videoRef} className="stream-video" autoPlay playsInline muted />
         <audio ref={audioRef} autoPlay />
 
-        {showStats && !over && <StatsOverlay bridge={bridgeStats} client={clientStats} latency={{ mode: peerRef.current?.latencyMode ?? 'balanced', inputIntervalMs: pollerRef.current?.intervalMs ?? null, marginMs: peerRef.current?.jitterTargetApplied ? jitterTargetMs(peerRef.current.latencyMode) : null }} />}
+        {showStats && !over && <LiveStats
+            keys={statKeys}
+            sample={async () => {
+              const peer = peerRef.current;
+              return {
+                bridge: bridgeRef.current,
+                client: (await peer?.stats()) ?? null,
+                hitches: hitchRef.current?.stats() ?? null,
+                latency: { mode: peer?.latencyMode ?? 'balanced', inputIntervalMs: pollerRef.current?.intervalMs ?? null, marginMs: peer?.jitterTargetApplied ? jitterTargetMs(peer.latencyMode, loadPrefs(localStorage, hostId).smoothMarginMs) : null },
+              };
+            }}
+          />}
 
         {phase === 'streaming' && inputMode === 'touch' && <TouchControls onState={onTouchState} />}
 
@@ -381,9 +409,9 @@ export default function StreamView() {
         <ToolButton icon="home" label="PS" onClick={() => peerRef.current?.sendControl({ type: 'home' })} />
         <ToolButton
           icon="stats"
-          label={path.relay && !over ? 'Estadísticas (conexión por relé)' : 'Estadísticas'}
+          label={relay && !over ? 'Estadísticas (conexión por relé)' : 'Estadísticas'}
           active={showStats}
-          warn={path.relay && !over}
+          warn={relay && !over}
           onClick={() => setShowStats((v) => !v)}
         />
         {!isStandaloneApp() && <ToolButton icon="fullscreen" label="Pantalla completa" onClick={fullscreen} />}

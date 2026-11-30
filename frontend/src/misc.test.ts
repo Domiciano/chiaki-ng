@@ -8,8 +8,6 @@ import { describeConnection, describePath } from './components/StatsOverlay';
 import { AUTO_BITRATE, bitrateWarning, describeQuality, draftFrom } from './components/StreamSettingsFields';
 import { scaleRumble } from './input/GamepadPoller';
 import { jitterTargetMs, latencyModeFromOffer, offersZeroPlayoutDelay, SMOOTH_JITTER_TARGET_MS } from './rtc/StreamPeer';
-import { audioLagMs } from './components/StatsOverlay';
-import type { ClientStats } from './rtc/StreamPeer';
 
 describe('validation', () => {
   it('IPv4', () => {
@@ -47,8 +45,8 @@ describe('prefs (FS-06 R1)', () => {
   it('round-trips and clamps the dead zone', () => {
     const s = mem();
     expect(loadPrefs(s)).toEqual(DEFAULT_PREFS);
-    savePrefs({ deadzone: 0.5, showStatsOnStart: true, inputMode: 'keyboard', vibration: 'strong' }, s);
-    expect(loadPrefs(s)).toEqual({ deadzone: 0.3, showStatsOnStart: true, inputMode: 'keyboard', vibration: 'strong' });
+    savePrefs({ deadzone: 0.5, showStatsOnStart: true, inputMode: 'keyboard', vibration: 'strong', stats: ['rtt', 'fps'], smoothMarginMs: 150 }, s);
+    expect(loadPrefs(s)).toEqual({ deadzone: 0.3, showStatsOnStart: true, inputMode: 'keyboard', vibration: 'strong', stats: ['fps', 'rtt'], smoothMarginMs: 150 });
   });
   it('defaults the input mode to the gamepad and ignores unknown values', () => {
     const s = mem();
@@ -57,6 +55,8 @@ describe('prefs (FS-06 R1)', () => {
   });
   it('survives garbage', () => {
     const s = mem();
+    s.setItem('chiaki-web.prefs.v1', JSON.stringify({ stats: ['fps', 'nope'] }));
+    expect(loadPrefs(s).stats).toEqual(['fps']);
     s.setItem('chiaki-web.prefs.v1', '{oops');
     expect(loadPrefs(s)).toEqual(DEFAULT_PREFS);
   });
@@ -120,12 +120,8 @@ describe('latency mode (TS-13)', () => {
     expect(jitterTargetMs('low')).toBe(0);
     expect(jitterTargetMs('balanced')).toBe(0);
     expect(jitterTargetMs('smooth')).toBe(SMOOTH_JITTER_TARGET_MS);
-  });
-  it('flags sound running behind the image', () => {
-    const c = { jitterBufferMs: 2, audioJitterBufferMs: 150 } as ClientStats;
-    expect(audioLagMs(c)).toBe(148);
-    expect(audioLagMs({ ...c, audioJitterBufferMs: 40 })).toBeNull();
-    expect(audioLagMs(null)).toBeNull();
+    expect(jitterTargetMs('smooth', 150)).toBe(150);
+    expect(jitterTargetMs('low', 150)).toBe(0);
   });
 });
 
@@ -168,5 +164,42 @@ describe('PlayStation sign-in (FS-07)', () => {
     expect(looksLikePsnRedirect('  https://remoteplay.dl.playstation.net/remoteplay/redirect?cid=1&code=x ')).toBe(true);
     expect(looksLikePsnRedirect('https://remoteplay.dl.playstation.net/remoteplay/redirect?cid=1')).toBe(false);
     expect(looksLikePsnRedirect('https://evil.example/remoteplay/redirect?code=x')).toBe(false);
+  });
+});
+
+describe('history grouped by day', () => {
+  it('labels today and yesterday and keeps the order', async () => {
+    const { groupByDay } = await import('./views/HostHistoryView');
+    const now = new Date(2026, 10, 29, 22, 0);
+    const s = (id: number, d: Date) => ({ id, startedAt: d.toISOString(), seconds: 60, bytes: 1, network: null });
+    const g = groupByDay([s(3, new Date(2026, 10, 29, 21)), s(2, new Date(2026, 10, 29, 9)), s(1, new Date(2026, 10, 28, 20))] as never, now);
+    expect(g.map((x) => [x.day, x.sessions.map((y) => y.id)])).toEqual([
+      ['Hoy', [3, 2]],
+      ['Ayer', [1]],
+    ]);
+  });
+});
+
+describe('prefs per console', () => {
+  it('keeps each console apart and starts from the old app-wide prefs', async () => {
+    const { loadPrefs, savePrefs } = await import('./prefs');
+    const m = new Map<string, string>();
+    const s = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+    savePrefs({ ...loadPrefs(s), vibration: 'weak' }, s);
+    expect(loadPrefs(s, 'ps5-a').vibration).toBe('weak');
+    savePrefs({ ...loadPrefs(s, 'ps5-a'), vibration: 'strong' }, s, 'ps5-a');
+    expect(loadPrefs(s, 'ps5-a').vibration).toBe('strong');
+    expect(loadPrefs(s, 'ps5-b').vibration).toBe('weak');
+  });
+});
+
+describe('hitch meter', () => {
+  it('counts a gap of 3+ frame times as a hitch', async () => {
+    const { isHitch } = await import('./rtc/hitchMeter');
+    expect(isHitch(17, 60)).toBe(false);
+    expect(isHitch(33, 60)).toBe(false);
+    expect(isHitch(50, 60)).toBe(true);
+    expect(isHitch(67, 30)).toBe(false);
+    expect(isHitch(100, 30)).toBe(true);
   });
 });

@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
-// Acerca de (FS-01): versions and the AGPL source link.
+// Acerca de (FS-01): versions and the AGPL source link, at the end of the app settings.
 
 import { useSignal } from '../signal/context';
 
 declare const __APP_VERSION__: string;
 
-export default function AboutView() {
+export function About() {
   const signal = useSignal();
   return (
-    <section>
-      <h2>Acerca de</h2>
-      <div className="card">
+    <div className="card" id="about">
+      <h3>Acerca de</h3>
+      <div>
         <p>
-          <strong>chiaki web</strong> {__APP_VERSION__} · puente {signal.bridgeVersion ?? 'desconocido'}
+          <strong>chiaki</strong> {__APP_VERSION__} · puente {signal.bridgeVersion ?? 'desconocido'}
         </p>
         <p className="muted">
           Cliente web de Remote Play para PS5 basado en <code>chiaki-lib</code> de chiaki-ng. El video llega por WebRTC desde el puente de tu casa a
@@ -27,6 +27,6 @@ export default function AboutView() {
         </p>
         <p className="muted">Este navegador no guarda claves de la consola: viven solo en el puente.</p>
       </div>
-    </section>
+    </div>
   );
 }

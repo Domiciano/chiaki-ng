@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-AGPL-3.0-only-OpenSSL
-// Consolas (FS-02): live list, wake, connect, register, per-console settings (and forget, there).
+// Home (FS-02): only the consoles, no top bar. Each console opens its own settings and history;
+// the gear in the header has "add by IP", the PlayStation account and the about box.
 
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import HostCard from '../components/HostCard';
-import { useHosts, useSignal } from '../signal/context';
+import { Logo } from '../components/PageHeader';
+import { Icon } from '../components/Icons';
+import { useConnectionState, useHosts, useSignal } from '../signal/context';
 import { SignalError } from '../signal/SignalClient';
 import type { Host } from '../types/protocol';
 
@@ -13,6 +16,7 @@ export const WAKE_TIMEOUT_MS = 60000; // CA-02.3
 export default function HostsView() {
   const signal = useSignal();
   const hosts = useHosts();
+  const conn = useConnectionState();
   const navigate = useNavigate();
   const [busy, setBusy] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -73,23 +77,39 @@ export default function HostsView() {
     }, WAKE_TIMEOUT_MS);
   };
 
+  const connLabel = conn === 'open' ? 'Puente conectado' : conn === 'connecting' ? 'Conectando con el puente…' : 'Sin conexión con el puente';
+
   return (
-    <section>
-      <h2>Consolas</h2>
+    <section className="home">
+      <header className="home-header">
+        <Logo size={52} />
+        <div className="home-title">
+          <h1>chiaki</h1>
+          <span className={`conn conn-${conn}`}>
+            <i className="dot" />
+            {connLabel}
+          </span>
+        </div>
+        <button className="icon-button" onClick={() => navigate('/settings')} aria-label="General: agregar consola, cuenta PSN" title="General: agregar consola, cuenta PSN">
+          <Icon name="gear" />
+        </button>
+      </header>
+
       {error && <p className="error">{error}</p>}
       {hosts === null ? (
         <p className="muted">Buscando consolas…</p>
       ) : hosts.length === 0 ? (
-        <div className="card">
-          <p>No se encontraron consolas en la red.</p>
-          <ul className="muted">
-            <li>El puente y la PS5 deben estar en la red de casa; si están en subredes distintas, agrégala por IP en la pestaña Agregar.</li>
-            <li>En la PS5: Ajustes → Sistema → Uso a distancia activado.</li>
-            <li>En reposo: "Mantener conexión a internet" y "Permitir encender la PS5 desde la red".</li>
-          </ul>
+        <div className="card empty">
+          <h3>No se encontraron consolas</h3>
+          <p className="muted">Las de la red de casa aparecen solas. Si tu PS5 está en otra subred, agrégala por IP desde el engranaje.</p>
+          <div className="actions">
+            <button className="primary" onClick={() => navigate('/settings')}>
+              Agregar consola
+            </button>
+          </div>
         </div>
       ) : (
-        <div className="grid">
+        <div className="host-grid">
           {hosts.map((h) => (
             <HostCard
               key={h.id}
@@ -97,6 +117,7 @@ export default function HostsView() {
               busy={busy[h.id] ?? null}
               onConnect={() => connect(h)}
               onSettings={() => navigate(`/hosts/${h.id}/settings`)}
+              onHistory={() => navigate(`/hosts/${h.id}/history`)}
               onWake={() => void wake(h)}
               onRegister={() => navigate(`/register?address=${encodeURIComponent(h.address)}`)}
               onRemove={() => void run(h, 'Quitando…', () => signal.request({ type: 'hosts.remove', address: h.address }))}

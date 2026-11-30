@@ -6,6 +6,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSignal } from '../signal/context';
 import { SignalError } from '../signal/SignalClient';
 import { isIPv4, isValidPin, isValidPsnAccountId } from '../validation';
+import PageHeader from '../components/PageHeader';
 
 export default function RegisterView() {
   const signal = useSignal();
@@ -44,7 +45,7 @@ export default function RegisterView() {
 
   return (
     <section>
-      <h2>Registrar consola</h2>
+      <PageHeader title="Registrar consola" subtitle="Con el PIN de la PS5" />
       <ol className="muted">
         <li>En la PS5: Ajustes → Sistema → Uso a distancia → Vincular dispositivo. Aparece un PIN de 8 dígitos.</li>
         <li>
@@ -71,9 +72,6 @@ export default function RegisterView() {
         <div className="actions">
           <button className="primary" type="submit" disabled={status !== 'idle'}>
             {status === 'working' ? 'Registrando…' : 'Registrar'}
-          </button>
-          <button type="button" onClick={() => navigate('/')}>
-            Volver
           </button>
         </div>
       </form>
