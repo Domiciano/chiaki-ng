@@ -236,6 +236,8 @@ modules:
 
   - name: libdatachannel
     buildsystem: cmake-ninja
+    # libsrtp (deps/libsrtp) refuses in-source builds
+    builddir: true
     config-opts:
       - -DCMAKE_BUILD_TYPE=Release
       - -DCMAKE_INSTALL_LIBDIR=lib
