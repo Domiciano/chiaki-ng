@@ -98,6 +98,9 @@ private:
 
 	// stats (TS-03 `stats`)
 	std::atomic<uint64_t> stat_frames{0}, stat_bytes{0};
+	// Frame timing from the console, logged each second while something is off (hitch hunt).
+	std::atomic<int64_t> last_frame_us{0}, max_gap_us{0};
+	std::atomic<uint32_t> long_gaps{0};
 	std::atomic<int64_t> stat_frames_lost{0};
 	std::atomic<uint64_t> wire_down{0}, wire_up{0}; // data usage (usage.json)
 	std::thread stats_thread;

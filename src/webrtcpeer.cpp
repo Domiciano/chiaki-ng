@@ -267,6 +267,8 @@ void WebRtcPeer::SendVideo(const uint8_t *data, size_t size, int32_t frames_lost
 	// Stamped by frame position, anchored to the monotonic clock (FrameClock, TS-13 §6).
 	std::chrono::duration<double> arrival = std::chrono::steady_clock::now() - t0;
 	std::chrono::duration<double> ts(frame_clock.Next(arrival.count(), frames_lost));
+	clock_resyncs = frame_clock.Resyncs();
+	auto t = std::chrono::steady_clock::now();
 	try
 	{
 		video->sendFrame(reinterpret_cast<const rtc::byte *>(data), size, rtc::FrameInfo(ts));
@@ -274,6 +276,9 @@ void WebRtcPeer::SendVideo(const uint8_t *data, size_t size, int32_t frames_lost
 	catch(const std::exception &)
 	{
 	}
+	int64_t us = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t).count();
+	int64_t prev = max_send_us.load();
+	while(us > prev && !max_send_us.compare_exchange_weak(prev, us)) {}
 }
 
 void WebRtcPeer::SendHaptics(const uint8_t *data, size_t size)

@@ -75,6 +75,10 @@ public:
 	bool AudioOverDataChannel() const { return audio_over_dc.load(); }
 	// True once a native client (TS-18) opted in: raw haptics and DualSense events instead of rumble.
 	bool Native() const { return native.load(); }
+	/** Times the video stamps jumped back to arrival time (FrameClock), for the per-second timing log. */
+	uint64_t ClockResyncs() const { return clock_resyncs.load(); }
+	/** Slowest SendVideo in the last call to TakeMaxSendMs, ms. */
+	double TakeMaxSendMs() { return max_send_us.exchange(0) / 1000.0; }
 	std::optional<std::chrono::milliseconds> Rtt();
 	// Address of the remote ICE candidate in use (the client's Tailscale IP).
 	std::optional<std::string> RemoteAddress();
@@ -94,6 +98,8 @@ private:
 	std::atomic<bool> video_open{false}, audio_open{false}, closed{false};
 	std::chrono::steady_clock::time_point t0;
 	FrameClock frame_clock{60};
+	std::atomic<uint64_t> clock_resyncs{0};
+	std::atomic<int64_t> max_send_us{0};
 	uint32_t audio_ts = 0;
 	std::vector<std::pair<int, std::string>> video_pts; // offered H.264 payload type -> profile-level-id
 	std::string negotiated_profile;                     // empty if the browser rejected the video

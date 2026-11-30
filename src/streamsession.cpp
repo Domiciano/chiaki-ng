@@ -339,7 +339,7 @@ void StreamSession::HandleControl(const std::string &text)
 
 void StreamSession::StatsLoop()
 {
-	uint64_t last_frames = 0, last_bytes = 0;
+	uint64_t last_frames = 0, last_bytes = 0, last_resyncs = 0;
 	int tick = 0;
 	std::string ts_path = "unknown";
 	std::unique_lock<std::mutex> lock(stats_mutex);
@@ -367,15 +367,33 @@ void StreamSession::StatsLoop()
 			{"height", profile.height},
 		};
 		std::optional<std::string> remote, local;
+		uint64_t resyncs = 0;
+		double max_send_ms = 0;
+		auto lock_t0 = std::chrono::steady_clock::now();
 		{
 			std::lock_guard<std::mutex> pl(peer_mutex);
 			if(peer)
 			{
+				resyncs = peer->ClockResyncs();
+				max_send_ms = peer->TakeMaxSendMs();
 				if(auto rtt = peer->Rtt())
 					s["rttMs"] = rtt->count();
 				remote = peer->RemoteAddress();
 				local = peer->LocalAddress();
 			}
+		}
+		double lock_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - lock_t0).count();
+		{
+			// Hitch hunt: one line a second while frames arrive late, the stamps jump or a send blocks.
+			double max_gap_ms = max_gap_us.exchange(0) / 1000.0;
+			uint32_t gaps = long_gaps.exchange(0);
+			if(resyncs < last_resyncs)
+				last_resyncs = 0;
+			if(gaps || resyncs != last_resyncs || max_send_ms > 10 || lock_ms > 5)
+				CHIAKI_LOGI(log, "Timing: %llu frames, max gap %.1f ms, %u gaps >40 ms, lost %lld, clock resyncs +%llu, max send %.1f ms, stats lock %.1f ms",
+					(unsigned long long)df, max_gap_ms, gaps, (long long)stat_frames_lost.load(),
+					(unsigned long long)(resyncs - last_resyncs), max_send_ms, lock_ms);
+			last_resyncs = resyncs;
 		}
 		if(local)
 			s["connection"] = ConnectionOf(*local, peer_options.lan_ip); // TS-19
@@ -397,6 +415,18 @@ void StreamSession::StatsLoop()
 bool StreamSession::VideoCb(uint8_t *buf, size_t size, int32_t frames_lost, bool recovered, void *user)
 {
 	auto self = static_cast<StreamSession *>(user);
+	{
+		int64_t now = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+		int64_t last = self->last_frame_us.exchange(now);
+		if(last)
+		{
+			int64_t gap = now - last;
+			int64_t prev = self->max_gap_us.load();
+			while(gap > prev && !self->max_gap_us.compare_exchange_weak(prev, gap)) {}
+			if(gap > 40000)
+				self->long_gaps++;
+		}
+	}
 	if(frames_lost > 0)
 	{
 		self->stat_frames_lost += frames_lost;
