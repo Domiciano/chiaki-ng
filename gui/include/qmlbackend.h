@@ -84,6 +84,8 @@ class QmlBackend : public QObject
     Q_PROPERTY(QList<QmlController*> controllers READ qmlControllers NOTIFY controllersChanged)
     Q_PROPERTY(bool discoveryEnabled READ discoveryEnabled WRITE setDiscoveryEnabled NOTIFY discoveryEnabledChanged)
     Q_PROPERTY(QVariantList hosts READ hosts NOTIFY hostsChanged)
+    // Home node (TS-18) for the console list header: "" (none set), "checking", "ok" or "error"
+    Q_PROPERTY(QString nodeStatus READ nodeStatus NOTIFY nodeStatusChanged)
     Q_PROPERTY(QVariantList hiddenHosts READ hiddenHosts NOTIFY hiddenHostsChanged)
     Q_PROPERTY(bool autoConnect READ autoConnect NOTIFY autoConnectChanged)
     Q_PROPERTY(PsnConnectState connectState READ connectState WRITE setConnectState NOTIFY connectStateChanged)
@@ -126,6 +128,7 @@ public:
     PsnConnectState connectState() const;
     void setConnectState(PsnConnectState connect_state);
     QVariantList hosts() const;
+    QString nodeStatus() const { return node_status; }
 
     QVariantList hiddenHosts() const;
 
@@ -239,6 +242,7 @@ signals:
     void enableAnalogStickMappingChanged();
     void discoveryEnabledChanged();
     void hostsChanged();
+    void nodeStatusChanged();
     void hiddenHostsChanged();
     void psnTokenChanged();
     void psnCredsExpired();
@@ -358,6 +362,8 @@ private:
     QList<NodeHostEntry> node_hosts;
     QTimer *node_hosts_timer = {};
     bool updating_node_hosts = false;
+    QString node_status;
+    void setNodeStatus(const QString &status);
     QJSValue node_test_callback; // only touched on the main thread
 #ifdef CHIAKI_HAVE_WEBENGINE
     SecUaRequestInterceptor * request_interceptor = {};

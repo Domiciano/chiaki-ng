@@ -319,6 +319,7 @@ QmlBackend::QmlBackend(Settings *settings, QmlMainWindow *window)
     connect(node_hosts_timer, &QTimer::timeout, this, &QmlBackend::refreshNodeHosts);
     connect(settings_qml, &QmlSettings::nodeAddressChanged, this, [this]() {
         node_hosts.clear();
+        setNodeStatus(QString());
         emit hostsChanged();
         refreshNodeHosts();
     });
@@ -1922,6 +1923,7 @@ void QmlBackend::refreshNodeHosts()
     QString address = settings->GetNodeAddress();
     if(address.isEmpty())
     {
+        setNodeStatus(QString());
         if(!node_hosts.isEmpty())
         {
             node_hosts.clear();
@@ -1932,6 +1934,8 @@ void QmlBackend::refreshNodeHosts()
     if(updating_node_hosts || session)
         return;
     updating_node_hosts = true;
+    if(node_status.isEmpty())
+        setNodeStatus("checking");
     (void)QtConcurrent::run([this, address]() {
         std::vector<node::NodeHost> hosts;
         std::string err;
@@ -1955,10 +1959,19 @@ void QmlBackend::refreshNodeHosts()
                 qCInfo(chiakiGui) << "Node not reachable:" << error;
             // Unreachable: no node consoles, and Automatico falls back to PSN.
             node_hosts = ok ? entries : QList<NodeHostEntry>();
+            setNodeStatus(ok ? "ok" : "error");
             emit hostsChanged();
         }, Qt::QueuedConnection);
     });
 #endif
+}
+
+void QmlBackend::setNodeStatus(const QString &status)
+{
+    if(node_status == status)
+        return;
+    node_status = status;
+    emit nodeStatusChanged();
 }
 
 void QmlBackend::testNode(const QString &address, const QJSValue &callback)

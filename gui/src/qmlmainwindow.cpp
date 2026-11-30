@@ -121,60 +121,56 @@ public:
         setFocusPolicy(Qt::NoFocus);
         setAutoFillBackground(false);
 
-        auto *outer = new QHBoxLayout(this);
-        outer->setContentsMargins(0, 0, 6, 0);
+        // Stat badges like the web version (stream-web .stats-overlay): pills over the top right
+        // of the image, a small caption over the value, the border tinted good / fair / bad.
+        auto *outer = new QVBoxLayout(this);
+        outer->setContentsMargins(0, 14, 14, 0);
         outer->setSpacing(0);
+        auto *row = new QHBoxLayout();
+        row->setContentsMargins(0, 0, 0, 0);
+        row->setSpacing(8);
+        row->addStretch(1);
+        outer->addLayout(row);
         outer->addStretch(1);
 
-        auto *panel = new QFrame(this);
-        panel->setObjectName(QStringLiteral("statsPanel"));
-        panel->setStyleSheet(QStringLiteral(
-            "#statsPanel {"
-            "  background: rgba(0, 0, 0, 140);"
-            "  border-radius: 10px;"
-            "}"
-            "QLabel { color: white; }"));
-        panel->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Minimum);
-
-        auto *panelLayout = new QVBoxLayout(panel);
-        panelLayout->setContentsMargins(14, 12, 14, 12);
-        panelLayout->setSpacing(8);
-
-        auto makeRow = [panelLayout](const QString &title, const QColor &valueColor, QFont titleFont, QFont valueFont, QLabel *&valueLabel) {
-            auto *row = new QWidget(panelLayout->parentWidget());
-            auto *rowLayout = new QHBoxLayout(row);
-            rowLayout->setContentsMargins(0, 0, 0, 0);
-            rowLayout->setSpacing(8);
-            auto *titleLabel = new QLabel(title, row);
-            titleLabel->setFont(titleFont);
-            titleLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-            titleLabel->setMinimumWidth(110);
-            auto *value = new QLabel(row);
-            value->setFont(valueFont);
-            value->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-            value->setStyleSheet(QStringLiteral("color: %1;").arg(valueColor.name()));
-            value->setTextInteractionFlags(Qt::NoTextInteraction);
-            valueLabel = value;
-            rowLayout->addWidget(titleLabel);
-            rowLayout->addWidget(value, 1);
-            panelLayout->addWidget(row);
-            return row;
+        auto makeBadge = [this, row](const QString &title) {
+            Badge b;
+            b.frame = new QFrame(this);
+            b.frame->setObjectName(QStringLiteral("statBadge"));
+            b.frame->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+            auto *layout = new QVBoxLayout(b.frame);
+            layout->setContentsMargins(13, 7, 13, 8);
+            layout->setSpacing(1);
+            b.label = new QLabel(title.toUpper(), b.frame);
+            QFont labelFont;
+            labelFont.setPixelSize(13);
+            labelFont.setLetterSpacing(QFont::AbsoluteSpacing, 0.6);
+            b.label->setFont(labelFont);
+            b.value = new QLabel(b.frame);
+            b.value->setTextFormat(Qt::RichText);
+            b.value->setTextInteractionFlags(Qt::NoTextInteraction);
+            QFont valueFont(QStringLiteral("monospace"));
+            valueFont.setStyleHint(QFont::Monospace);
+            valueFont.setPixelSize(20);
+            valueFont.setWeight(QFont::DemiBold);
+            b.value->setFont(valueFont);
+            layout->addWidget(b.label);
+            layout->addWidget(b.value);
+            row->addWidget(b.frame, 0, Qt::AlignTop);
+            badges.append(b);
+            setTone(badges.size() - 1, Tone::None);
+            return badges.size() - 1;
         };
 
-        QFont titleFont;
-        titleFont.setPixelSize(15);
-        QFont valueFont;
-        valueFont.setPixelSize(18);
-        valueFont.setBold(true);
-
-        bitrateRow = makeRow(tr("Mbps"), QColor(QStringLiteral("#00a7ff")), titleFont, valueFont, bitrateValue);
-        queueRow = makeRow(tr("queue depth avg"), QColor(QStringLiteral("#90caf9")), titleFont, valueFont, queueDepthValue);
-        pendingRow = makeRow(tr("pending frame age"), QColor(QStringLiteral("#90caf9")), titleFont, valueFont, pendingAgeValue);
-        packetLossRow = makeRow(tr("packet loss"), QColor(QStringLiteral("#ef9a9a")), titleFont, valueFont, packetLossValue);
-        droppedFramesRow = makeRow(tr("dropped frames"), QColor(QStringLiteral("#ef9a9a")), titleFont, valueFont, droppedFramesValue);
-        lostFramesRow = makeRow(tr("lost frames"), QColor(QStringLiteral("#ef9a9a")), titleFont, valueFont, lostFramesValue);
-
-        outer->addWidget(panel, 0, Qt::AlignRight | Qt::AlignVCenter);
+        connectionBadge = makeBadge(tr("Conexión"));
+        rttBadge = makeBadge(tr("Ping"));
+        bitrateBadge = makeBadge(tr("Bitrate"));
+        packetLossBadge = makeBadge(tr("Pérdidas"));
+        lostFramesBadge = makeBadge(tr("Frames perdidos"));
+        droppedFramesBadge = makeBadge(tr("Descartados"));
+        queueBadge = makeBadge(tr("Cola"));
+        pendingBadge = makeBadge(tr("Espera"));
+        dataBadge = makeBadge(tr("Datos"));
 
         connect(owner, &QmlMainWindow::queueDepthAverageChanged, this, &StatsOverlayWidget::refresh);
         connect(owner, &QmlMainWindow::pendingFrameAgeChanged, this, &StatsOverlayWidget::refresh);
@@ -243,53 +239,121 @@ public:
     {
         StreamSession *session = current_session;
         const bool hasSession = session != nullptr;
+        auto withUnit = [](const QString &value, const QString &unit) {
+            return QStringLiteral("%1<span style=\"font-size:14px; font-weight:500; color:rgba(255,255,255,166);\"> %2</span>").arg(value, unit);
+        };
+        auto rank = [](double v, double good, double fair) {
+            return v <= good ? Tone::Good : v <= fair ? Tone::Fair : Tone::Bad;
+        };
 
-        bitrateRow->setVisible(hasSession);
+        bool node = false;
+#if CHIAKI_GUI_ENABLE_NODE
+        if (hasSession && session->IsNodeMode()) {
+            node = true;
+            const node::NodeStats st = session->GetNodeStats();
+            const QString path = QString::fromStdString(st.ts_path);
+            const bool relay = path.startsWith(QStringLiteral("derp:"));
+            QString route = tr("ruta desconocida");
+            if (path == QStringLiteral("direct"))
+                route = tr("directa");
+            else if (path == QStringLiteral("local"))
+                route = tr("local");
+            else if (relay)
+                route = tr("relé %1").arg(path.mid(5));
+            setValue(connectionBadge, tr("Tailscale · %1").arg(route), relay ? Tone::Fair : Tone::None);
+            if (st.rtt_ms >= 0)
+                setValue(rttBadge, withUnit(QString::number(st.rtt_ms, 'f', 0), QStringLiteral("ms")), rank(st.rtt_ms, 30, 70));
+            else
+                setValue(rttBadge, QStringLiteral("–"), Tone::None);
+            const double mb = st.session_bytes / 1e6;
+            setValue(dataBadge, mb >= 1000 ? withUnit(QString::number(mb / 1000, 'f', 2), QStringLiteral("GB")) : withUnit(QString::number(mb, 'f', 0), QStringLiteral("MB")), Tone::None);
+        }
+#endif
+        // LAN and Internet sessions don't say which they are here: the route badges are for the node
+        badges[connectionBadge].frame->setVisible(node);
+        badges[rttBadge].frame->setVisible(node);
+        badges[dataBadge].frame->setVisible(node);
+
+        badges[bitrateBadge].frame->setVisible(hasSession);
         if (hasSession)
-            bitrateValue->setText(QString::number(session->GetMeasuredBitrate(), 'f', 1));
-        else
-            bitrateValue->clear();
+            setValue(bitrateBadge, withUnit(QString::number(session->GetMeasuredBitrate(), 'f', 1), QStringLiteral("Mbps")), Tone::None);
 
-        queueRow->setVisible(true);
-        queueDepthValue->setText(QString::number(owner ? owner->queueDepthAverage() : 0.0, 'f', 1));
-        pendingRow->setVisible(true);
-        pendingAgeValue->setText(tr("%1 ms").arg((owner ? owner->pendingFrameAge() : 0.0) * 1000.0, 0, 'f', 0));
-
-        packetLossRow->setVisible(hasSession);
+        badges[packetLossBadge].frame->setVisible(hasSession);
         if (hasSession) {
-            const double packetLoss = session->GetAveragePacketLoss();
-            packetLossValue->setText(QStringLiteral("%1%").arg((packetLoss * 100.0), 0, 'f', 1));
-        } else {
-            packetLossValue->clear();
+            const double loss = session->GetAveragePacketLoss() * 100.0;
+            setValue(packetLossBadge, withUnit(QString::number(loss, 'f', 1), QStringLiteral("%")), rank(loss, 1, 5));
+        }
+
+        badges[lostFramesBadge].frame->setVisible(hasSession);
+        if (hasSession) {
+            const int lost = session->GetFramesLost();
+            setValue(lostFramesBadge, QString::number(lost), lost == 0 ? Tone::Good : Tone::None);
         }
 
         const int droppedFrames = owner ? owner->droppedFrames() : 0;
-        droppedFramesValue->setText(QString::number(droppedFrames));
-        droppedFramesRow->setVisible(droppedFrames > 0);
+        setValue(droppedFramesBadge, QString::number(droppedFrames), Tone::Fair);
+        badges[droppedFramesBadge].frame->setVisible(droppedFrames > 0);
 
-        lostFramesRow->setVisible(hasSession);
-        if (hasSession)
-            lostFramesValue->setText(QString::number(session->GetFramesLost()));
-        else
-            lostFramesValue->clear();
+        setValue(queueBadge, QString::number(owner ? owner->queueDepthAverage() : 0.0, 'f', 1), Tone::None);
+        const double pendingMs = (owner ? owner->pendingFrameAge() : 0.0) * 1000.0;
+        setValue(pendingBadge, withUnit(QString::number(pendingMs, 'f', 0), QStringLiteral("ms")), rank(pendingMs, 20, 40));
     }
 
 private:
+    enum class Tone { None, Good, Fair, Bad };
+    struct Badge {
+        QFrame *frame = nullptr;
+        QLabel *label = nullptr;
+        QLabel *value = nullptr;
+        Tone tone = Tone::Bad; // anything but None, so the first setTone styles it
+        QString text;
+    };
+
+    void setValue(int i, const QString &text, Tone tone)
+    {
+        Badge &b = badges[i];
+        if (b.text != text) {
+            b.text = text;
+            b.value->setText(text);
+        }
+        setTone(i, tone);
+    }
+
+    void setTone(int i, Tone tone)
+    {
+        Badge &b = badges[i];
+        if (b.tone == tone)
+            return;
+        b.tone = tone;
+        // .stat-badge / .tone-good / .tone-fair / .tone-bad in stream-web styles.css
+        QString border = QStringLiteral("rgba(255, 255, 255, 31)");
+        QString value = QStringLiteral("#ffffff");
+        switch (tone) {
+        case Tone::Good: border = QStringLiteral("rgba(63, 185, 80, 102)"); value = QStringLiteral("#7ee2a8"); break;
+        case Tone::Fair: border = QStringLiteral("rgba(210, 153, 34, 102)"); value = QStringLiteral("#f2c200"); break;
+        case Tone::Bad: border = QStringLiteral("rgba(248, 81, 73, 102)"); value = QStringLiteral("#ff8a80"); break;
+        case Tone::None: break;
+        }
+        b.frame->setStyleSheet(QStringLiteral(
+            "#statBadge { background: rgba(13, 17, 23, 204); border: 1px solid %1; border-radius: 12px; }"
+            "QLabel { background: transparent; }").arg(border));
+        b.label->setStyleSheet(QStringLiteral("color: rgba(255, 255, 255, 153);"));
+        b.value->setStyleSheet(QStringLiteral("color: %1;").arg(value));
+    }
+
     QPointer<QmlMainWindow> owner;
     QPointer<QmlBackend> backend;
     QPointer<StreamSession> current_session;
-    QWidget *bitrateRow = nullptr;
-    QWidget *queueRow = nullptr;
-    QWidget *pendingRow = nullptr;
-    QWidget *packetLossRow = nullptr;
-    QWidget *droppedFramesRow = nullptr;
-    QWidget *lostFramesRow = nullptr;
-    QLabel *bitrateValue = nullptr;
-    QLabel *queueDepthValue = nullptr;
-    QLabel *pendingAgeValue = nullptr;
-    QLabel *packetLossValue = nullptr;
-    QLabel *droppedFramesValue = nullptr;
-    QLabel *lostFramesValue = nullptr;
+    QList<Badge> badges;
+    int connectionBadge = -1;
+    int rttBadge = -1;
+    int bitrateBadge = -1;
+    int packetLossBadge = -1;
+    int lostFramesBadge = -1;
+    int droppedFramesBadge = -1;
+    int queueBadge = -1;
+    int pendingBadge = -1;
+    int dataBadge = -1;
 };
 
 class DeferredPresentPacerThread final : public QThread
