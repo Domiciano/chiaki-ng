@@ -1,0 +1,113 @@
+# Builds the SteamOS app (io.github.domiciano.ChiakiNode) and publishes it as a GitHub release.
+# Runs only when a node-v* tag is pushed, from the workflow file in the tagged commit, so nothing
+# is needed on main. upstream's build-release.yaml only answers to v*.*.* tags.
+name: Release ChiakiNode flatpak
+
+on:
+  push:
+    tags: [ 'node-v*' ]
+
+permissions: {}
+
+env:
+  APP_ID: io.github.domiciano.ChiakiNode
+
+jobs:
+  build:
+    name: Build ChiakiNode flatpak x86_64
+    # Standard runner: free on public repositories (larger runners are not)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          submodules: 'recursive'
+          persist-credentials: false
+
+      - name: Install flatpak-builder
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          # bubblewrap needs unprivileged user namespaces, which Ubuntu 24.04 restricts
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
+      - name: Build
+        run: |
+          # Outside the checkout: the chiaki-ng module copies it whole (type: dir)
+          flatpak-builder --user --install-deps-from=flathub --force-clean --disable-cache \
+            --delete-build-dirs \
+            --state-dir="$RUNNER_TEMP/flatpak-state" --repo="$RUNNER_TEMP/repo" \
+            "$RUNNER_TEMP/build-dir" "scripts/flatpak/$APP_ID.yaml"
+          df -h /
+
+      - name: Check the build
+        run: |
+          test -x "$RUNNER_TEMP/build-dir/files/bin/chiaki"
+          compgen -G "$RUNNER_TEMP/build-dir/files/lib/libdatachannel.so*"
+
+      - name: Bundle
+        run: |
+          mkdir dist
+          flatpak build-bundle "$RUNNER_TEMP/repo" dist/ChiakiNode.flatpak "$APP_ID" \
+            --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo
+          cd dist
+          sha256sum ChiakiNode.flatpak > ChiakiNode.flatpak.sha256
+          ls -lh
+          cat ChiakiNode.flatpak.sha256
+
+      # Only hands the bundle over to the release job
+      - name: Upload bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: ChiakiNode
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    name: Publish release
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download bundle
+        uses: actions/download-artifact@v8
+        with:
+          name: ChiakiNode
+          path: dist
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum -c ChiakiNode.flatpak.sha256
+          cat > ../notes.md <<EOF
+          chiaki-ng (node) para SteamOS (x86_64), compilado desde \`$GITHUB_SHA\`.
+
+          En el Steam Deck, en modo Escritorio, abre Konsole:
+
+          \`\`\`bash
+          curl -fL -o ~/Downloads/ChiakiNode.flatpak https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/ChiakiNode.flatpak
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user --reinstall -y ~/Downloads/ChiakiNode.flatpak
+          \`\`\`
+
+          Guía completa: [STEAMOS_NODE_INSTALL.md](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/STEAMOS_NODE_INSTALL.md)
+          EOF
+          gh release create "$GITHUB_REF_NAME" ChiakiNode.flatpak ChiakiNode.flatpak.sha256 \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+            --title "ChiakiNode ${GITHUB_REF_NAME#node-}" --notes-file ../notes.md

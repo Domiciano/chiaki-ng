@@ -16,48 +16,36 @@ La rama es `steamos-node` del fork `Domiciano/chiaki-ng`. El diseño está en la
   - No escribas contraseñas, ni la de `sudo`, ni la de PlayStation, ni la de Tailscale.
   - Si un paso necesita `sudo` o iniciar sesión, dile al usuario qué comando correr y espera.
 - **Sistema de archivos:** no desactives el sistema de solo lectura de SteamOS (`steamos-readonly disable`). Todo se instala como Flatpak de usuario.
-- **Errores de compilación:** la parte Qt de esta rama se escribió en un PC Windows sin Qt.
-  - Ya están probados el transporte (`gui/src/nodetransport.cpp`, `gui/src/nodeprotocol.cpp`) y sus pruebas, compilados contra el puente real.
-  - Lo demás **nunca se ha compilado**: `streamsession.cpp`, `qmlbackend.cpp`, `settings.cpp`, `qmlsettings.cpp`, `MainView.qml`, `SettingsDialog.qml` y `StreamView.qml`.
-  - Si el módulo `chiaki-ng` falla al compilar, corrige esos archivos, haz commit en la rama `steamos-node` y vuelve a compilar. No cambies el comportamiento de los modos LAN e Internet: tienen que seguir siendo chiaki-ng sin cambios.
+- **Sin entorno de desarrollo:** no compiles en el equipo. La app se compila en GitHub Actions y se instala desde el release. Compilar a mano es solo una alternativa (sección 8).
 
-## 1. Clonar
+## 1. Descargar
 
-En modo Escritorio, abre Konsole:
+En modo Escritorio, abre Konsole. Este enlace siempre baja la última versión:
 
 ```bash
-git clone --recursive -b steamos-node https://github.com/Domiciano/chiaki-ng.git ~/chiaki-ng-node
-cd ~/chiaki-ng-node
-git submodule update --init --recursive   # si ya estaba clonado sin --recursive
+curl -fL -o ~/Downloads/ChiakiNode.flatpak https://github.com/Domiciano/chiaki-ng/releases/latest/download/ChiakiNode.flatpak
 ```
 
-Los submódulos son obligatorios: el manifiesto compila desde esta carpeta (`type: dir`).
+También se puede bajar con el navegador desde https://github.com/Domiciano/chiaki-ng/releases.
 
-## 2. Preparar Flatpak
+## 2. Instalar o actualizar
 
-Todo esto es de usuario y no necesita `sudo`:
+Todo es de usuario y no necesita `sudo`. Si falta el runtime `org.kde.Platform`, se descarga de Flathub:
 
 ```bash
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak install --user -y flathub org.flatpak.Builder
+flatpak install --user --reinstall -y ~/Downloads/ChiakiNode.flatpak
 ```
 
-## 3. Compilar e instalar
-
-- Tarda entre 30 y 90 minutos en un Steam Deck, porque compila FFmpeg, libplacebo, SDL3, libdatachannel y chiaki-ng.
-- Necesita unos 8 GB libres.
-- Deja el equipo enchufado y en modo Escritorio.
+- Para actualizar, repite los pasos 1 y 2.
+- Los ajustes y las consolas registradas están en `~/.var/app/io.github.domiciano.ChiakiNode`, aparte de la app.
+- **Si dice que ya está instalada desde otro origen** (por ejemplo, compilada antes en el equipo), desinstálala **sin `--delete-data`** y repite la instalación:
 
 ```bash
-cd ~/chiaki-ng-node
-flatpak run org.flatpak.Builder --user --install --install-deps-from=flathub --force-clean \
-  --ccache --state-dir="$HOME/.cache/chiaki-node-state" \
-  "$HOME/.cache/chiaki-node-build" scripts/flatpak/io.github.domiciano.ChiakiNode.yaml
+flatpak uninstall --user io.github.domiciano.ChiakiNode
 ```
 
-- **Si se corta** (red, batería): vuelve a correr el mismo comando. Los módulos ya compilados se reutilizan.
-- **Si falla el módulo `chiaki-ng`:** mira la sección de reglas, corrige y repite.
-- **Para comprobar que quedó instalada:**
+## 3. Comprobar
 
 ```bash
 flatpak list --user | grep ChiakiNode
@@ -124,9 +112,32 @@ El PC de casa tiene que tener `chiaki-web-bridge` en la versión `2b5c67f` o pos
   - En el PC, el firewall debe dejar entrar UDP 50000–50100 por la interfaz de Tailscale.
 - **"Ya hay una sesión activa":** otra app (la web, un iPhone) está usando el PS5 a través del nodo. Ciérrala.
 - **Micrófono:** no está disponible por el nodo todavía. Sí funciona en LAN e Internet.
-- **Actualizar después:**
+- **Actualizar después:** repite los pasos 1 y 2.
+
+## 8. Publicar una versión o compilar a mano
+
+**Publicar** (desde cualquier equipo con git, no desde el Deck): sube una etiqueta `node-v*` nueva. El workflow `.github/workflows/release-node-flatpak.yml` compila ese commit y, si todo va bien, crea el release. Si falla, corrige y usa un número nuevo; no muevas etiquetas ya subidas.
 
 ```bash
-cd ~/chiaki-ng-node && git pull && git submodule update --init --recursive
-# y el mismo comando del paso 3
+git tag node-vX.Y.Z && git push origin node-vX.Y.Z
+```
+
+**Compilar a mano** (alternativa, en un Linux x86_64): entre 30 y 90 minutos en un Steam Deck y unos 8 GB libres. Los submódulos son obligatorios, porque el manifiesto compila desde esa carpeta (`type: dir`).
+
+```bash
+git clone --recursive -b steamos-node https://github.com/Domiciano/chiaki-ng.git ~/chiaki-ng-node
+cd ~/chiaki-ng-node
+git submodule update --init --recursive   # si ya estaba clonado sin --recursive
+```
+
+```bash
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install --user -y flathub org.flatpak.Builder
+```
+
+```bash
+cd ~/chiaki-ng-node
+flatpak run org.flatpak.Builder --user --install --install-deps-from=flathub --force-clean \
+  --ccache --state-dir="$HOME/.cache/chiaki-node-state" \
+  "$HOME/.cache/chiaki-node-build" scripts/flatpak/io.github.domiciano.ChiakiNode.yaml
 ```
