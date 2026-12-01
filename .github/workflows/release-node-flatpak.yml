@@ -44,14 +44,18 @@ jobs:
       - name: Install the SDK and runtime
         shell: bash # with pipefail
         run: |
-          flatpak-builder --user --install-deps-from=flathub --install-deps-only             --state-dir="$RUNNER_TEMP/flatpak-state"             "$RUNNER_TEMP/build-dir" "scripts/flatpak/$APP_ID.yaml" 2>&1 | tee "$RUNNER_TEMP/build.log"
+          flatpak-builder --user --install-deps-from=flathub --install-deps-only \
+            --state-dir="$RUNNER_TEMP/flatpak-state" \
+            "$RUNNER_TEMP/build-dir" "scripts/flatpak/$APP_ID.yaml" 2>&1 | tee "$RUNNER_TEMP/build.log"
           df -h /
 
       - name: Build
         shell: bash # with pipefail
         run: |
           # Outside the checkout: the chiaki-ng module copies it whole (type: dir)
-          flatpak-builder --user --force-clean --disable-cache --delete-build-dirs             --state-dir="$RUNNER_TEMP/flatpak-state" --repo="$RUNNER_TEMP/repo"             "$RUNNER_TEMP/build-dir" "scripts/flatpak/$APP_ID.yaml" 2>&1 | tee "$RUNNER_TEMP/build.log"
+          flatpak-builder --user --force-clean --disable-cache --delete-build-dirs \
+            --state-dir="$RUNNER_TEMP/flatpak-state" --repo="$RUNNER_TEMP/repo" \
+            "$RUNNER_TEMP/build-dir" "scripts/flatpak/$APP_ID.yaml" 2>&1 | tee "$RUNNER_TEMP/build.log"
           df -h /
 
       # Logs need a GitHub login; annotations can be read from the public API without one
@@ -60,7 +64,8 @@ jobs:
         run: |
           df -h / | tail -n 1
           test -f "$RUNNER_TEMP/build.log" || exit 0
-          tail -n 60 "$RUNNER_TEMP/build.log" | tr -d '' | cut -c1-240 | sed 's/%/%25/g'             | awk '{ b = b $0 "%0A" } NR % 15 == 0 { print "::error title=build.log::" b; b = "" } END { if (b != "") print "::error title=build.log::" b }'
+          tail -n 60 "$RUNNER_TEMP/build.log" | tr -d '\015' | cut -c1-240 | sed 's/%/%25/g' |
+            awk '{ b = b $0 "%0A" } NR % 15 == 0 { print "::error title=build.log::" b; b = "" } END { if (b != "") print "::error title=build.log::" b }'
 
       - name: Check the build
         run: |
